@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мемный Кликер</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #0d0d12;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Размытый задний фон на весь экран (заполняет пустые края) */
+    .bg-blur {
+      position: fixed;
+      inset: -25px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(22px) brightness(0.4);
+      z-index: 0;
+      transition: background-image 0.4s ease-in-out;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex: 1;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Зона клика с полным отображением картинки без обрезки */
+    .click-zone {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    /* Основной фон — виден ПОЛНОСТЬЮ (contain) */
+    .bg-main {
+      position: absolute;
+      inset: 0;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      z-index: 0;
+      pointer-events: none;
+      transition: background-image 0.4s ease-in-out;
+    }
+
+    .click-zone > *:not(.bg-main) {
+      position: relative;
+      z-index: 2;
+    }
+
+    .stats-bar {
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+      padding: 12px 20px;
+      border-radius: 16px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .top-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 4px;
+      color: #ddd;
+    }
+
+    .stage-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #ffd700;
+      font-weight: 700;
+    }
+
+    .user-badge {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .user-badge.gold {
+      color: #ffd700;
+      border: 1px solid rgba(255, 215, 0, 0.5);
+    }
+
+    .money {
+      font-size: 34px;
+      font-weight: 800;
+      margin: 2px 0;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+    }
+
+    .sub-stats {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+      color: #ccc;
+      margin-top: 4px;
+    }
+
+    .tap-hint {
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(4px);
+      padding: 10px 22px;
+      border-radius: 50px;
+      font-weight: bold;
+      font-size: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      transition: transform 0.08s;
+      pointer-events: none;
+    }
+
+    .click-zone:active .tap-hint {
+      transform: scale(0.92);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: rgba(0, 0, 0, 0.78);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 8px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .ctrl-btn.donate-btn {
+      background: linear-gradient(135deg, #d97706, #f59e0b);
+      color: #111;
+      border-color: #fcd34d;
+    }
+
+    .ctrl-btn.donate-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    /* Правая панель магазина и перерождений */
+    .shop-panel {
+      width: 340px;
+      background: rgba(15, 15, 22, 0.9);
+      backdrop-filter: blur(12px);
+      border-left: 1px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      overflow-y: auto;
+    }
+
+    .rebirth-box {
+      background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+      padding: 14px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+      text-align: center;
+    }
+
+    .rebirth-box h3 {
+      margin: 0 0 5px 0;
+      font-size: 18px;
+    }
+
+    .rebirth-info {
+      font-size: 13px;
+      opacity: 0.92;
+      margin-bottom: 10px;
+    }
+
+    .rebirth-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #ffd700;
+      color: #111;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .rebirth-btn:disabled {
+      background: rgba(255, 255, 255, 0.2);
+      color: rgba(255, 255, 255, 0.5);
+      cursor: not-allowed;
+    }
+
+    .rebirth-btn:not(:disabled):active {
+      transform: scale(0.97);
+    }
+
+    .shop-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      color: #ffd700;
+    }
+
+    .upgrade-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .upgrade-item {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .upgrade-item:hover:not(.locked) {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .upgrade-item.locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .up-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .up-name {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .up-desc {
+      font-size: 12px;
+      color: #bbb;
+    }
+
+    .up-price {
+      background: rgba(0, 0, 0, 0.5);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      color: #4ade80;
+      white-space: nowrap;
+    }
+
+    /* Всплывающий текст */
+    .floating-text {
+      position: fixed;
+      font-weight: 800;
+      font-size: 22px;
+      color: #4ade80;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      z-index: 20;
+      animation: floatUp 0.8s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-70px) scale(1.2); }
+    }
+
+    /* Модальные окна */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #171722;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #ffd700;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .close-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Сетка фонов */
+    .bg-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .bg-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.2s;
+    }
+
+    .bg-card:hover:not(.locked) {
+      transform: translateY(-2px);
+      border-color: rgba(255, 215, 0, 0.6);
+    }
+
+    .bg-card.active {
+      border-color: #4ade80;
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+    }
+
+    .bg-card.locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .bg-thumb {
+      width: 100%;
+      height: 110px;
+      background-color: #0b0b10;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+    }
+
+    .bg-card-info {
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .bg-card-name {
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+
+    .bg-card-status {
+      font-size: 11px;
+      color: #bbb;
+    }
+
+    /* Таблица лидеров */
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    .lb-table th, .lb-table td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .lb-table th {
+      color: #aaa;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .lb-row.me {
+      background: rgba(74, 222, 128, 0.14);
+    }
+
+    .gold-nick {
+      color: #ffd700;
+      font-weight: 800;
+    }
+
+    /* Донат-магазин */
+    .donate-balance-bar {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .donate-balance-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .topup-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .topup-btn {
+      flex: 1;
+      min-width: 90px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .topup-btn:hover {
+      background: rgba(56, 189, 248, 0.35);
+    }
+
+    .donate-item {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 215, 0, 0.2);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .donate-buy-btn {
+      background: #f59e0b;
+      color: #111;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .donate-buy-btn:disabled {
+      background: rgba(255, 255, 255, 0.15);
+      color: #888;
+      cursor: not-allowed;
+    }
+
+    .donate-buy-btn.owned {
+      background: rgba(74, 222, 128, 0.2);
+      color: #4ade80;
+    }
+
+    /* Аккаунт / Формы */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 13px;
+      color: #ccc;
+    }
+
+    .form-input {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+    }
+
+    .form-input:focus {
+      border-color: #ffd700;
+    }
+
+    .primary-btn {
+      background: #ffd700;
+      color: #111;
+      border: none;
+      padding: 11px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .secondary-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 10px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .auth-msg {
+      font-size: 13px;
+      color: #f87171;
+      min-height: 18px;
+    }
+
+    .auth-msg.ok {
+      color: #4ade80;
+    }
+
+    .note-box {
+      font-size: 12px;
+      color: #aaa;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 10px;
+      border-radius: 10px;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 768px) {
+      .app { flex-direction: column; }
+      .shop-panel {
+        width: 100%;
+        height: 46%;
+        border-left: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.15);
+      }
+      .click-zone { height: 54%; }
+      .money { font-size: 28px; }
+    }
+  </style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div class="bg-blur" id="bgBlur"></div>
+
+  <div class="app">
+    <div class="click-zone" id="clickZone">
+      <div class="bg-main" id="bgMain"></div>
+
+      <div class="stats-bar" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
+        <div class="top-meta">
+          <div class="stage-title" id="stageTitle">Этап 1: Баня</div>
+          <div class="user-badge" id="userBadge">👤 Гость</div>
+        </div>
+        <div class="money" id="moneyDisplay">0 ₽</div>
+        <div class="sub-stats">
+          <span>Клик: <b id="cpcDisplay">1</b> ₽</span>
+          <span>В сек: <b id="cpsDisplay">0</b> ₽</span>
+          <span>Множитель: <b id="multDisplay">x1</b></span>
+        </div>
+      </div>
+
+      <div class="tap-hint">ТАПАЙ ПО ЭКРАНУ!</div>
+
+      <div class="controls" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
+        <button class="ctrl-btn" id="bgModalBtn">🖼️ Фоны</button>
+        <button class="ctrl-btn" id="lbModalBtn">🏆 Лидеры</button>
+        <button class="ctrl-btn donate-btn" id="donateModalBtn">💎 Донат</button>
+        <button class="ctrl-btn" id="authModalBtn">👤 Аккаунт</button>
+        <button class="ctrl-btn" id="muteBtn">🔊 Звук</button>
+      </div>
+    </div>
+
+    <div class="shop-panel">
+      <div class="rebirth-box">
+        <h3>Перерождения: <span id="rebirthCount">0</span></h3>
+        <div class="rebirth-info" id="nextStageInfo">До нового фона: 5 перерождений</div>
+        <button class="rebirth-btn" id="rebirthBtn" disabled>
+          Переродиться (1 000 ₽)
+        </button>
+      </div>
+
+      <div class="shop-title" id="shopTitle">Прокачки локации</div>
+      <div class="upgrade-list" id="upgradeList"></div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Выбор фона -->
+  <div class="modal-backdrop" id="bgModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🖼️ Выбор фона и звука</h2>
+        <button class="close-btn" onclick="closeModal('bgModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="note-box">
+          Выбирай любой разблокированный фон и звук! Твой множитель дохода и прокачки всегда остаются от максимального открытого этапа.
+        </div>
+        <div class="bg-grid" id="bgGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Таблица лидеров -->
+  <div class="modal-backdrop" id="lbModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🏆 Таблица лидеров</h2>
+        <button class="close-btn" onclick="closeModal('lbModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="lbGuestBanner" class="note-box" style="display:none;">
+          Ты играешь как <b>Гость</b>. Зарегистрируйся в разделе «Аккаунт», чтобы сохранить прогресс и попасть в таблицу лидеров!
+        </div>
+        <table class="lb-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Игрок</th>
+              <th>Перерожд.</th>
+              <th>Деньги</th>
+            </tr>
+          </thead>
+          <tbody id="lbBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Донат-магазин -->
+  <div class="modal-backdrop" id="donateModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>💎 Донат-магазин</h2>
+        <button class="close-btn" onclick="closeModal('donateModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="donate-balance-bar">
+          <div class="donate-balance-top">
+            <span>Твой баланс:</span>
+            <span style="color:#38bdf8">💎 <span id="crystalsDisplay">0</span></span>
+          </div>
+          <div class="topup-row">
+            <button class="topup-btn" onclick="buyStarsPack('pack_100')">+100 💎 • 10 ⭐️</button>
+            <button class="topup-btn" onclick="buyStarsPack('pack_500')">+500 💎 • 45 ⭐️</button>
+            <button class="topup-btn" onclick="buyStarsPack('pack_1000')">+1000 💎 • 80 ⭐️</button>
+          </div>
+          <div id="donateStatus" style="font-size:12px;color:#94a3b8;text-align:center;"></div>
+        </div>
+        <div id="donateList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Аккаунт (Регистрация / Вход) -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>👤 Аккаунт</h2>
+        <button class="close-btn" onclick="closeModal('authModal')">×</button>
+      </div>
+      <div class="modal-body" id="authBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const STAGES = [
+      {
+        reqRebirths: 0,
+        name: "Этап 1: Баня",
+        bg: "input_file_0.png",
+        sound: "koch-bratann.mp3",
+        multiplier: 1,
+        upgrades: [
+          { id: "u0_1", name: "Красный ковшик", type: "click", power: 1, baseCost: 15 },
+          { id: "u0_2", name: "Берёзовый веник", type: "auto", power: 2, baseCost: 50 },
+          { id: "u0_3", name: "Фиолетовый тазик", type: "click", power: 5, baseCost: 150 },
+          { id: "u0_4", name: "Жаркая парилка", type: "auto", power: 15, baseCost: 400 }
+        ]
+      },
+      {
+        reqRebirths: 5,
+        name: "Этап 2: Жёсткий разговор",
+        bg: "input_file_1.png",
+        sound: "Не надо не надо.mp3",
+        multiplier: 5,
+        upgrades: [
+          { id: "u1_1", name: "Крепкие наручники", type: "click", power: 3, baseCost: 25 },
+          { id: "u1_2", name: "Допрос с пристрастием", type: "auto", power: 6, baseCost: 80 },
+          { id: "u1_3", name: "Вызов подкрепления", type: "click", power: 15, baseCost: 250 },
+          { id: "u1_4", name: "Полное признание", type: "auto", power: 40, baseCost: 700 }
+        ]
+      },
+      {
+        reqRebirths: 10,
+        name: "Этап 3: Граница (Воздух!)",
+        bg: "input_file_2.png",
+        sound: "Воздух! Воздух!.mp3",
+        multiplier: 20,
+        upgrades: [
+          { id: "u2_1", name: "Рация на частоте", type: "click", power: 8, baseCost: 40 },
+          { id: "u2_2", name: "Крик «Воздух!»", type: "auto", power: 20, baseCost: 120 },
+          { id: "u2_3", name: "Гранатомёт", type: "click", power: 45, baseCost: 450 },
+          { id: "u2_4", name: "Артиллерийский залп", type: "auto", power: 120, baseCost: 1200 }
+        ]
+      },
+      {
+        reqRebirths: 25,
+        name: "Этап 4: Лесной патруль",
+        bg: "input_file_3.png",
+        sound: "а ну ка стой.mp3",
+        multiplier: 100,
+        upgrades: [
+          { id: "u3_1", name: "Команда «А ну-ка стой!»", type: "click", power: 20, baseCost: 60 },
+          { id: "u3_2", name: "Засада в кустах", type: "auto", power: 50, baseCost: 200 },
+          { id: "u3_3", name: "Тактическая каска", type: "click", power: 120, baseCost: 800 },
+          { id: "u3_4", name: "Контроль леса", type: "auto", power: 350, baseCost: 2500 }
+        ]
+      },
+      {
+        reqRebirths: 50,
+        name: "Этап 5: Спецгруппа",
+        bg: "input_file_4.png",
+        sound: "video-2026-11-29-11-18-30_JRWcLtyN.mp3",
+        multiplier: 500,
+        upgrades: [
+          { id: "u4_1", name: "Тактические перчатки", type: "click", power: 50, baseCost: 100 },
+          { id: "u4_2", name: "Отмазка «Это не я!»", type: "auto", power: 150, baseCost: 350 },
+          { id: "u4_3", name: "Штурмовая винтовка", type: "click", power: 400, baseCost: 1500 },
+          { id: "u4_4", name: "Отряд зачистки", type: "auto", power: 1000, baseCost: 5000 }
+        ]
+      },
+      {
+        reqRebirths: 100,
+        name: "Этап 6: Финал (На связи)",
+        bg: "input_file_5.png",
+        sound: "Хлопки, вроде...mp3",
+        multiplier: 2500,
+        upgrades: [
+          { id: "u5_1", name: "Жест «Позвони»", type: "click", power: 150, baseCost: 200 },
+          { id: "u5_2", name: "Бурные аплодисменты", type: "auto", power: 500, baseCost: 800 },
+          { id: "u5_3", name: "Максимальный чилл", type: "click", power: 1500, baseCost: 3500 },
+          { id: "u5_4", name: "Статус Легенды", type: "auto", power: 5000, baseCost: 12000 }
+        ]
+      }
+    ];
+
+    const DONATE_ITEMS = [
+      { id: "vip2x", name: "VIP-статус (x2 доход)", desc: "Удваивает весь доход навсегда", cost: 100, once: true },
+      { id: "autoclick", name: "Турбо-автокликер", desc: "Делает +5 кликов каждую секунду", cost: 150, once: true },
+      { id: "megaClick", name: "Мега-клик (x3)", desc: "Утраивает силу каждого клика навсегда", cost: 200, once: true },
+      { id: "plus5rebirth", name: "+5 перерождений", desc: "Мгновенно добавляет 5 перерождений", cost: 250, once: false },
+      { id: "unlockAllBgs", name: "Открыть все фоны", desc: "Доступ ко всем 6 фонам и звукам сразу", cost: 300, once: true },
+      { id: "goldNick", name: "Золотой ник 👑", desc: "Выделяет твой ник в таблице лидеров", cost: 75, once: true }
+    ];
+
+    function defaultState() {
+      return {
+        money: 0,
+        rebirths: 0,
+        upgrades: {},
+        muted: false,
+        selectedBgIndex: null,
+        crystals: 0,
+        donate: {
+          vip2x: false,
+          autoclick: false,
+          megaClick: false,
+          unlockAllBgs: false,
+          goldNick: false
+        }
+      };
+    }
+
+    let state = defaultState();
+    let currentUser = null; // строка (username) или null (Гость)
+    let activeAudios = [];
+    let renderedBgIndex = -1;
+    let renderedShopStage = -1;
+
+    function stopAllAudio() {
+      activeAudios.forEach(a => {
+        a.pause();
+        a.currentTime = 0;
+      });
+      activeAudios = [];
+    }
+
+    // Работа с аккаунтами (localStorage)
+    function getAccounts() {
+      try {
+        return JSON.parse(localStorage.getItem("memeClickerAccounts") || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveAccounts(accs) {
+      localStorage.setItem("memeClickerAccounts", JSON.stringify(accs));
+    }
+
+    function mergeState(saved) {
+      const def = defaultState();
+      return {
+        ...def,
+        ...saved,
+        donate: { ...def.donate, ...(saved.donate || {}) }
+      };
+    }
+
+    function loadGame() {
+      const lastUser = localStorage.getItem("memeClickerCurrentUser");
+      const accs = getAccounts();
+      if (lastUser && accs[lastUser]) {
+        currentUser = lastUser;
+        state = mergeState(accs[lastUser].state || {});
+      } else {
+        currentUser = null;
+        const guest = localStorage.getItem("memeClickerSave");
+        if (guest) {
+          try { state = mergeState(JSON.parse(guest)); } catch {}
+        }
+      }
+    }
+
+    function saveGame() {
+      if (currentUser) {
+        const accs = getAccounts();
+        if (accs[currentUser]) {
+          accs[currentUser].state = state;
+          saveAccounts(accs);
+        }
+      } else {
+        localStorage.setItem("memeClickerSave", JSON.stringify(state));
+      }
+    }
+
+    // Максимально открытый этап по перерождениям
+    function getMaxUnlockedStageIndex() {
+      let idx = 0;
+      for (let i = 0; i < STAGES.length; i++) {
+        if (state.rebirths >= STAGES[i].reqRebirths) {
+          idx = i;
+        }
+      }
+      return idx;
+    }
+
+    function isStageBgUnlocked(idx) {
+      return state.donate.unlockAllBgs || state.rebirths >= STAGES[idx].reqRebirths;
+    }
+
+    // Индекс текущего отображаемого фона и звука
+    function getDisplayStageIndex() {
+      if (state.selectedBgIndex !== null && isStageBgUnlocked(state.selectedBgIndex)) {
+        return state.selectedBgIndex;
+      }
+      return getMaxUnlockedStageIndex();
+    }
+
+    function getMultiplier() {
+      const stage = STAGES[getMaxUnlockedStageIndex()];
+      let mult = stage.multiplier * (1 + state.rebirths * 0.5);
+      if (state.donate.vip2x) mult *= 2;
+      return mult;
+    }
+
+    function getClickPower() {
+      const stage = STAGES[getMaxUnlockedStageIndex()];
+      let base = 1;
+      stage.upgrades.forEach(u => {
+        if (u.type === "click") {
+          base += (state.upgrades[u.id] || 0) * u.power;
+        }
+      });
+      let power = base * getMultiplier();
+      if (state.donate.megaClick) power *= 3;
+      return Math.floor(power);
+    }
+
+    function getAutoPower() {
+      const stage = STAGES[getMaxUnlockedStageIndex()];
+      let base = 0;
+      stage.upgrades.forEach(u => {
+        if (u.type === "auto") {
+          base += (state.upgrades[u.id] || 0) * u.power;
+        }
+      });
+      let cps = Math.floor(base * getMultiplier());
+      if (state.donate.autoclick) {
+        cps += getClickPower() * 5;
+      }
+      return cps;
+    }
+
+    function getRebirthCost() {
+      return Math.floor(1000 * Math.pow(1.65, state.rebirths));
+    }
+
+    function getUpgradeCost(u) {
+      const count = state.upgrades[u.id] || 0;
+      return Math.floor(u.baseCost * Math.pow(1.35, count) * STAGES[getMaxUnlockedStageIndex()].multiplier);
+    }
+
+    function formatNum(num) {
+      if (num >= 1e12) return (num / 1e12).toFixed(2) + "T";
+      if (num >= 1e9) return (num / 1e9).toFixed(2) + "B";
+      if (num >= 1e6) return (num / 1e6).toFixed(2) + "M";
+      if (num >= 1e3) return (num / 1e3).toFixed(1) + "K";
+      return Math.floor(num).toLocaleString("ru-RU");
+    }
+
+    function applyStageVisuals() {
+      const bgIdx = getDisplayStageIndex();
+      if (bgIdx !== renderedBgIndex) {
+        renderedBgIndex = bgIdx;
+        const bgUrl = `url('${STAGES[bgIdx].bg}')`;
+        document.getElementById("bgBlur").style.backgroundImage = bgUrl;
+        document.getElementById("bgMain").style.backgroundImage = bgUrl;
+        stopAllAudio();
+      }
+
+      const shopStage = getMaxUnlockedStageIndex();
+      if (shopStage !== renderedShopStage) {
+        renderedShopStage = shopStage;
+        renderShop();
+      }
+    }
+
+    function renderShop() {
+      const stage = STAGES[getMaxUnlockedStageIndex()];
+      const list = document.getElementById("upgradeList");
+      list.innerHTML = "";
+
+      stage.upgrades.forEach(u => {
+        const count = state.upgrades[u.id] || 0;
+        const cost = getUpgradeCost(u);
+        const canBuy = state.money >= cost;
+        const perUnit = u.type === "click"
+          ? u.power * getMultiplier() * (state.donate.megaClick ? 3 : 1)
+          : u.power * getMultiplier();
+
+        const el = document.createElement("div");
+        el.className = `upgrade-item ${canBuy ? "" : "locked"}`;
+        el.innerHTML = `
+          <div class="up-info">
+            <div class="up-name">${u.name} <span style="color:#ffd700">(${count})</span></div>
+            <div class="up-desc">+${formatNum(perUnit)} ${u.type === "click" ? "за клик" : "в сек"}</div>
+          </div>
+          <div class="up-price">${formatNum(cost)} ₽</div>
+        `;
+        el.onclick = () => buyUpgrade(u);
+        list.appendChild(el);
+      });
+    }
+
+    function updateUI() {
+      applyStageVisuals();
+      const maxIdx = getMaxUnlockedStageIndex();
+      const displayStage = STAGES[getDisplayStageIndex()];
+      const nextStage = STAGES[maxIdx + 1];
+
+      document.getElementById("stageTitle").textContent = displayStage.name;
+      const badge = document.getElementById("userBadge");
+      if (currentUser) {
+        badge.textContent = (state.donate.goldNick ? "👑 " : "👤 ") + currentUser;
+        badge.classList.toggle("gold", !!state.donate.goldNick);
+      } else {
+        badge.textContent = "👤 Гость";
+        badge.classList.remove("gold");
+      }
+
+      document.getElementById("moneyDisplay").textContent = formatNum(state.money) + " ₽";
+      document.getElementById("cpcDisplay").textContent = formatNum(getClickPower());
+      document.getElementById("cpsDisplay").textContent = formatNum(getAutoPower());
+      document.getElementById("multDisplay").textContent = "x" + getMultiplier().toFixed(1);
+      document.getElementById("rebirthCount").textContent = state.rebirths;
+
+      const rCost = getRebirthCost();
+      const rBtn = document.getElementById("rebirthBtn");
+      rBtn.textContent = `Переродиться (${formatNum(rCost)} ₽)`;
+      rBtn.disabled = state.money < rCost;
+
+      const nextInfo = document.getElementById("nextStageInfo");
+      if (nextStage) {
+        const left = nextStage.reqRebirths - state.rebirths;
+        nextInfo.textContent = `До нового фона: ещё ${left} перерожд.`;
+      } else {
+        nextInfo.textContent = "Открыт максимальный этап!";
+      }
+
+      document.getElementById("muteBtn").textContent = state.muted ? "🔇 Выкл" : "🔊 Звук";
+
+      const stage = STAGES[maxIdx];
+      const items = document.querySelectorAll(".upgrade-item");
+      stage.upgrades.forEach((u, i) => {
+        if (items[i]) {
+          const cost = getUpgradeCost(u);
+          items[i].classList.toggle("locked", state.money < cost);
+        }
+      });
+    }
+
+    function buyUpgrade(u) {
+      const cost = getUpgradeCost(u);
+      if (state.money >= cost) {
+        state.money -= cost;
+        state.upgrades[u.id] = (state.upgrades[u.id] || 0) + 1;
+        renderShop();
+        updateUI();
+        saveGame();
+      }
+    }
+
+    // Клик по экрану (накладывающийся звук)
+    document.getElementById("clickZone").addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".controls") || e.target.closest(".stats-bar") || e.target.closest("button")) {
+        return;
+      }
+      const gain = getClickPower();
+      state.money += gain;
+
+      if (!state.muted) {
+        const stage = STAGES[getDisplayStageIndex()];
+        const sfx = new Audio(stage.sound);
+        activeAudios.push(sfx);
+        sfx.addEventListener("ended", () => {
+          activeAudios = activeAudios.filter(a => a !== sfx);
+        });
+        sfx.play().catch(() => {});
+      }
+
+      const floater = document.createElement("div");
+      floater.className = "floating-text";
+      floater.textContent = `+${formatNum(gain)} ₽`;
+      floater.style.left = `${e.clientX - 20}px`;
+      floater.style.top = `${e.clientY - 20}px`;
+      document.body.appendChild(floater);
+      setTimeout(() => floater.remove(), 800);
+
+      updateUI();
+    });
+
+    // Перерождение
+    document.getElementById("rebirthBtn").addEventListener("click", () => {
+      const cost = getRebirthCost();
+      if (state.money >= cost) {
+        const prevMax = getMaxUnlockedStageIndex();
+        state.money = 0;
+        state.rebirths += 1;
+        state.upgrades = {};
+        const newMax = getMaxUnlockedStageIndex();
+        if (newMax > prevMax) {
+          state.selectedBgIndex = newMax;
+        }
+        renderedShopStage = -1;
+        renderShop();
+        updateUI();
+        saveGame();
+      }
+    });
+
+    // Звук
+    document.getElementById("muteBtn").addEventListener("click", () => {
+      state.muted = !state.muted;
+      if (state.muted) stopAllAudio();
+      updateUI();
+      saveGame();
+    });
+
+    // Модалки
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    document.querySelectorAll(".modal-backdrop").forEach(bd => {
+      bd.addEventListener("click", (e) => {
+        if (e.target === bd) bd.classList.remove("open");
+      });
+    });
+
+    // 1. Выбор фона
+    function renderBgModal() {
+      const grid = document.getElementById("bgGrid");
+      const activeIdx = getDisplayStageIndex();
+      grid.innerHTML = "";
+
+      STAGES.forEach((s, idx) => {
+        const unlocked = isStageBgUnlocked(idx);
+        const card = document.createElement("div");
+        card.className = `bg-card ${unlocked ? "" : "locked"} ${idx === activeIdx ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="bg-thumb" style="background-image:url('${s.bg}')"></div>
+          <div class="bg-card-info">
+            <div class="bg-card-name">${s.name}</div>
+            <div class="bg-card-status">
+              ${unlocked ? (idx === activeIdx ? "✅ Выбран" : "Нажми, чтобы выбрать") : `🔒 Нужно ${s.reqRebirths} перерожд.`}
+            </div>
+          </div>
+        `;
+        if (unlocked) {
+          card.onclick = () => {
+            state.selectedBgIndex = idx;
+            updateUI();
+            saveGame();
+            renderBgModal();
+          };
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    document.getElementById("bgModalBtn").addEventListener("click", () => {
+      renderBgModal();
+      openModal("bgModal");
+    });
+
+    // 2. Таблица лидеров
+    function renderLeaderboard() {
+      saveGame();
+      document.getElementById("lbGuestBanner").style.display = currentUser ? "none" : "block";
+
+      const accs = getAccounts();
+      const rows = [];
+
+      Object.keys(accs).forEach(uname => {
+        const st = mergeState(accs[uname].state || {});
+        rows.push({
+          username: uname,
+          rebirths: st.rebirths,
+          money: st.money,
+          gold: !!st.donate.goldNick,
+          isMe: uname === currentUser
+        });
+      });
+
+      rows.sort((a, b) => (b.rebirths - a.rebirths) || (b.money - a.money));
+
+      const tbody = document.getElementById("lbBody");
+      tbody.innerHTML = "";
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#aaa;padding:18px 8px;">Пока нет зарегистрированных игроков.<br>Зарегистрируйся в «Аккаунт», чтобы стать первым!</td></tr>`;
+        return;
+      }
+      rows.forEach((r, i) => {
+        const tr = document.createElement("tr");
+        tr.className = r.isMe ? "lb-row me" : "lb-row";
+        const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+        const nickHtml = r.gold ? `<span class="gold-nick">👑 ${escapeHtml(r.username)}</span>` : escapeHtml(r.username);
+        tr.innerHTML = `
+          <td>${medal}</td>
+          <td>${nickHtml}${r.isMe ? " <span style='color:#4ade80;font-size:11px'>(Ты)</span>" : ""}</td>
+          <td><b>${r.rebirths}</b></td>
+          <td>${formatNum(r.money)} ₽</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById("lbModalBtn").addEventListener("click", () => {
+      renderLeaderboard();
+      openModal("lbModal");
+    });
+
+    // Telegram Mini App инициализация
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const STARS_PACKS = {
+      pack_100: { crystals: 100, stars: 10 },
+      pack_500: { crystals: 500, stars: 45 },
+      pack_1000: { crystals: 1000, stars: 80 }
+    };
+
+    // 3. Донат-магазин (Telegram Stars)
+    async function buyStarsPack(packId) {
+      const statusEl = document.getElementById("donateStatus");
+      const pack = STARS_PACKS[packId];
+      if (!pack) return;
+
+      if (!tg || !tg.initData) {
+        statusEl.style.color = "#f87171";
+        statusEl.textContent = "Оплата Telegram Stars работает только при запуске через Telegram-бота.";
+        return;
+      }
+
+      statusEl.style.color = "#38bdf8";
+      statusEl.textContent = "Создаём счёт в Telegram Stars...";
+
+      try {
+        const res = await fetch("/api/create-invoice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pack_id: packId,
+            user_id: tg.initDataUnsafe?.user?.id || 0
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.invoice_link) {
+          throw new Error(data.error || "Ошибка сервера");
+        }
+
+        statusEl.textContent = "Открываем окно оплаты...";
+        tg.openInvoice(data.invoice_link, (status) => {
+          if (status === "paid") {
+            state.crystals += pack.crystals;
+            saveGame();
+            renderDonateModal();
+            statusEl.style.color = "#4ade80";
+            statusEl.textContent = `Оплата прошла! Начислено +${pack.crystals} 💎`;
+          } else if (status === "cancelled") {
+            statusEl.style.color = "#fbbf24";
+            statusEl.textContent = "Оплата отменена.";
+          } else {
+            statusEl.style.color = "#f87171";
+            statusEl.textContent = "Не удалось завершить оплату.";
+          }
+        });
+      } catch (err) {
+        statusEl.style.color = "#f87171";
+        statusEl.textContent = "Ошибка: не удалось связаться с ботом.";
+      }
+    }
+
+    function renderDonateModal() {
+      document.getElementById("crystalsDisplay").textContent = state.crystals.toLocaleString("ru-RU");
+      const list = document.getElementById("donateList");
+      list.innerHTML = "";
+
+      DONATE_ITEMS.forEach(item => {
+        const owned = item.once && state.donate[item.id];
+        const canAfford = state.crystals >= item.cost;
+
+        const el = document.createElement("div");
+        el.className = "donate-item";
+        el.innerHTML = `
+          <div class="up-info">
+            <div class="up-name">${item.name}</div>
+            <div class="up-desc">${item.desc}</div>
+          </div>
+          <button class="donate-buy-btn ${owned ? "owned" : ""}" ${owned || !canAfford ? "disabled" : ""}>
+            ${owned ? "Куплено ✓" : `💎 ${item.cost}`}
+          </button>
+        `;
+        const btn = el.querySelector("button");
+        if (!owned && canAfford) {
+          btn.onclick = () => {
+            state.crystals -= item.cost;
+            if (item.id === "plus5rebirth") {
+              state.rebirths += 5;
+              renderedShopStage = -1;
+            } else {
+              state.donate[item.id] = true;
+            }
+            renderShop();
+            updateUI();
+            saveGame();
+            renderDonateModal();
+          };
+        }
+        list.appendChild(el);
+      });
+    }
+
+    document.getElementById("donateModalBtn").addEventListener("click", () => {
+      renderDonateModal();
+      openModal("donateModal");
+    });
+
+    // 4. Аккаунт (Регистрация и Вход)
+    function renderAuthModal(message = "", isOk = false) {
+      const body = document.getElementById("authBody");
+      if (currentUser) {
+        body.innerHTML = `
+          <div class="note-box">
+            Ты вошёл как <b style="color:#ffd700">${escapeHtml(currentUser)}</b>.<br>
+            Весь твой прогресс автоматически сохраняется в этот аккаунт и отображается в таблице лидеров.
+          </div>
+          <button class="secondary-btn" id="logoutBtn">Выйти из аккаунта</button>
+        `;
+        document.getElementById("logoutBtn").onclick = () => {
+          saveGame();
+          currentUser = null;
+          localStorage.removeItem("memeClickerCurrentUser");
+          state = defaultState();
+          const guest = localStorage.getItem("memeClickerSave");
+          if (guest) {
+            try { state = mergeState(JSON.parse(guest)); } catch {}
+          }
+          renderedBgIndex = -1;
+          renderedShopStage = -1;
+          updateUI();
+          renderAuthModal("Ты вышел из аккаунта", true);
+        };
+      } else {
+        body.innerHTML = `
+          <div class="note-box">
+            Зарегистрируйся, чтобы сохранить текущий прогресс за своим ником и попасть в таблицу лидеров. Если уже есть аккаунт — просто войди.
+          </div>
+          <div class="form-group">
+            <label>Никнейм</label>
+            <input class="form-input" id="authUser" type="text" maxlength="18" placeholder="Введи ник...">
+          </div>
+          <div class="form-group">
+            <label>Пароль</label>
+            <input class="form-input" id="authPass" type="password" maxlength="32" placeholder="Введи пароль...">
+          </div>
+          <div class="auth-msg ${isOk ? "ok" : ""}" id="authMsg">${escapeHtml(message)}</div>
+          <button class="primary-btn" id="regBtn">Зарегистрироваться (сохранить прогресс)</button>
+          <button class="secondary-btn" id="loginBtn">Войти в существующий аккаунт</button>
+        `;
+
+        document.getElementById("regBtn").onclick = () => {
+          const uname = document.getElementById("authUser").value.trim();
+          const pass = document.getElementById("authPass").value;
+          if (uname.length < 3) return renderAuthModal("Ник должен быть минимум 3 символа");
+          if (pass.length < 3) return renderAuthModal("Пароль должен быть минимум 3 символа");
+
+          const accs = getAccounts();
+          if (accs[uname]) return renderAuthModal("Такой ник уже занят — попробуй другой или нажми «Войти»");
+
+          accs[uname] = { password: pass, state: state };
+          saveAccounts(accs);
+          currentUser = uname;
+          localStorage.setItem("memeClickerCurrentUser", uname);
+          updateUI();
+          renderAuthModal("Аккаунт создан! Прогресс сохранён.", true);
+        };
+
+        document.getElementById("loginBtn").onclick = () => {
+          const uname = document.getElementById("authUser").value.trim();
+          const pass = document.getElementById("authPass").value;
+          const accs = getAccounts();
+          if (!accs[uname] || accs[uname].password !== pass) {
+            return renderAuthModal("Неверный ник или пароль");
+          }
+          currentUser = uname;
+          localStorage.setItem("memeClickerCurrentUser", uname);
+          state = mergeState(accs[uname].state || {});
+          renderedBgIndex = -1;
+          renderedShopStage = -1;
+          updateUI();
+          renderAuthModal("Успешный вход!", true);
+        };
+      }
+    }
+
+    document.getElementById("authModalBtn").addEventListener("click", () => {
+      renderAuthModal();
+      openModal("authModal");
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    // Автодоход
+    setInterval(() => {
+      const cps = getAutoPower();
+      if (cps > 0) {
+        state.money += cps / 10;
+        updateUI();
+      }
+    }, 100);
+
+    setInterval(saveGame, 4000);
+
+    loadGame();
+    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && !currentUser) {
+      const tgUser = tg.initDataUnsafe.user;
+      const tgName = tgUser.username || tgUser.first_name || ("Player_" + tgUser.id);
+      const accs = getAccounts();
+      if (!accs[tgName]) {
+        accs[tgName] = { password: "tg_" + tgUser.id, state: state };
+        saveAccounts(accs);
+      } else {
+        state = mergeState(accs[tgName].state || {});
+      }
+      currentUser = tgName;
+      localStorage.setItem("memeClickerCurrentUser", tgName);
+    }
+    updateUI();
+  </script>
+</body>
+</html>
