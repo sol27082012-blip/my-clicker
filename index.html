@@ -1004,6 +1004,7 @@
         document.getElementById("bgBlur").style.backgroundImage = bgUrl;
         document.getElementById("bgMain").style.backgroundImage = bgUrl;
         stopAllAudio();
+        renderShop();
       }
 
       const shopStage = getMaxUnlockedStageIndex();
@@ -1015,10 +1016,12 @@
 
     function renderShop() {
       const stage = STAGES[getMaxUnlockedStageIndex()];
+      const displayStage = STAGES[getDisplayStageIndex()];
       const list = document.getElementById("upgradeList");
       list.innerHTML = "";
 
-      stage.upgrades.forEach(u => {
+      stage.upgrades.forEach((u, i) => {
+        const displayName = displayStage.upgrades[i] ? displayStage.upgrades[i].name : u.name;
         const count = state.upgrades[u.id] || 0;
         const cost = getUpgradeCost(u);
         const canBuy = state.money >= cost;
@@ -1030,7 +1033,7 @@
         el.className = `upgrade-item ${canBuy ? "" : "locked"}`;
         el.innerHTML = `
           <div class="up-info">
-            <div class="up-name">${u.name} <span style="color:#ffd700">(${count})</span></div>
+            <div class="up-name">${displayName} <span style="color:#ffd700">(${count})</span></div>
             <div class="up-desc">+${formatNum(perUnit)} ${u.type === "click" ? "за клик" : "в сек"}</div>
           </div>
           <div class="up-price">${formatNum(cost)} ₽</div>
