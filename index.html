@@ -725,6 +725,14 @@
           </div>
           <div id="donateStatus" style="font-size:12px;color:#94a3b8;text-align:center;"></div>
         </div>
+        <div id="adminPanel" style="display:none; background:linear-gradient(135deg,#3b0764,#1e1b4b); border:1px solid #c084fc; border-radius:12px; padding:12px 14px; flex-direction:column; gap:8px;">
+          <div style="font-weight:800; font-size:14px; color:#e879f9;">👑 Админ-панель (@Kapystuk123)</div>
+          <div class="topup-row">
+            <button class="topup-btn" style="color:#e879f9;border-color:#c084fc;background:rgba(192,132,252,0.18);" onclick="adminAction('crystals')">+10 000 💎</button>
+            <button class="topup-btn" style="color:#e879f9;border-color:#c084fc;background:rgba(192,132,252,0.18);" onclick="adminAction('rebirths')">+10 перерожд.</button>
+            <button class="topup-btn" style="color:#e879f9;border-color:#c084fc;background:rgba(192,132,252,0.18);" onclick="adminAction('allvip')">Всё VIP + фоны</button>
+          </div>
+        </div>
         <div id="donateList" style="display:flex; flex-direction:column; gap:10px;"></div>
       </div>
     </div>
@@ -1308,7 +1316,41 @@
       }
     }
 
+    const ADMIN_USERNAME = "kapystuk123";
+
+    function isAdmin() {
+      const tgUname = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username
+        ? tg.initDataUnsafe.user.username.toLowerCase()
+        : "";
+      const localUname = currentUser ? String(currentUser).replace(/^@/, "").toLowerCase() : "";
+      return tgUname === ADMIN_USERNAME || localUname === ADMIN_USERNAME;
+    }
+
+    function adminAction(action) {
+      if (!isAdmin()) return;
+      if (action === "crystals") {
+        state.crystals += 10000;
+      } else if (action === "rebirths") {
+        state.rebirths += 10;
+        renderedShopStage = -1;
+      } else if (action === "allvip") {
+        state.donate.vip2x = true;
+        state.donate.autoclick = true;
+        state.donate.megaClick = true;
+        state.donate.unlockAllBgs = true;
+        state.donate.goldNick = true;
+      }
+      renderShop();
+      updateUI();
+      saveGame();
+      renderDonateModal();
+    }
+
     function renderDonateModal() {
+      const adminEl = document.getElementById("adminPanel");
+      if (adminEl) {
+        adminEl.style.display = isAdmin() ? "flex" : "none";
+      }
       document.getElementById("crystalsDisplay").textContent = state.crystals.toLocaleString("ru-RU");
       const list = document.getElementById("donateList");
       list.innerHTML = "";
