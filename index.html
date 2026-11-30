@@ -833,9 +833,7 @@
 
     const DONATE_ITEMS = [
       { id: "vip2x", name: "VIP-статус (x2 доход)", desc: "Удваивает весь доход навсегда", cost: 100, once: true },
-      { id: "autoclick", name: "Турбо-автокликер", desc: "Делает +5 кликов каждую секунду", cost: 150, once: true },
       { id: "megaClick", name: "Мега-клик (x3)", desc: "Утраивает силу каждого клика навсегда", cost: 200, once: true },
-      { id: "plus5rebirth", name: "+5 перерождений", desc: "Мгновенно добавляет 5 перерождений", cost: 250, once: false },
       { id: "unlockAllBgs", name: "Открыть все фоны", desc: "Доступ ко всем 6 фонам и звукам сразу", cost: 300, once: true },
       { id: "goldNick", name: "Золотой ник 👑", desc: "Выделяет твой ник в таблице лидеров", cost: 75, once: true }
     ];
@@ -850,7 +848,6 @@
         crystals: 0,
         donate: {
           vip2x: false,
-          autoclick: false,
           megaClick: false,
           unlockAllBgs: false,
           goldNick: false
@@ -972,11 +969,7 @@
           base += (state.upgrades[u.id] || 0) * u.power;
         }
       });
-      let cps = Math.floor(base * getMultiplier());
-      if (state.donate.autoclick) {
-        cps += getClickPower() * 5;
-      }
-      return cps;
+      return Math.floor(base * getMultiplier());
     }
 
     function getRebirthCost() {
@@ -1208,31 +1201,81 @@
       openModal("bgModal");
     });
 
-    // 2. Таблица лидеров
-    function renderLeaderboard() {
+    // 2. Глобальная таблица лидеров (синхронизация с сервером)
+    function getPlayerKey() {
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
+        return "tg_" + tg.initDataUnsafe.user.id;
+      }
+      return currentUser ? "local_" + currentUser.toLowerCase() : null;
+    }
+
+    async function syncScoreToServer() {
+      if (!currentUser) return;
+      const userId = getPlayerKey();
+      if (!userId) return;
+      try {
+        await fetch("/api/score", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: userId,
+            username: currentUser,
+            rebirths: state.rebirths,
+            money: Math.floor(state.money),
+            gold: !!state.donate.goldNick
+          })
+        });
+      } catch (e) {}
+    }
+
+    async function renderLeaderboard() {
       saveGame();
       document.getElementById("lbGuestBanner").style.display = currentUser ? "none" : "block";
 
-      const accs = getAccounts();
-      const rows = [];
+      const tbody = document.getElementById("lbBody");
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#aaa;padding:18px 8px;">Загрузка лидеров...</td></tr>`;
 
-      Object.keys(accs).forEach(uname => {
-        const st = mergeState(accs[uname].state || {});
-        rows.push({
-          username: uname,
-          rebirths: st.rebirths,
-          money: st.money,
-          gold: !!st.donate.goldNick,
-          isMe: uname === currentUser
+      await syncScoreToServer();
+
+      let rows = [];
+      const myKey = getPlayerKey();
+
+      try {
+        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.players)) {
+            rows = data.players.map(p => ({
+              username: p.username,
+              rebirths: p.rebirths || 0,
+              money: p.money || 0,
+              gold: !!p.gold,
+              isMe: (myKey && p.user_id === myKey) || (currentUser && p.username === currentUser)
+            }));
+          }
+        }
+      } catch (e) {}
+
+      // Фоллбэк на локальные аккаунты, если сервер не ответил
+      if (rows.length === 0) {
+        const accs = getAccounts();
+        Object.keys(accs).forEach(uname => {
+          const st = mergeState(accs[uname].state || {});
+          rows.push({
+            username: uname,
+            rebirths: st.rebirths,
+            money: st.money,
+            gold: !!st.donate.goldNick,
+            isMe: uname === currentUser
+          });
         });
-      });
+      }
 
       rows.sort((a, b) => (b.rebirths - a.rebirths) || (b.money - a.money));
 
-      const tbody = document.getElementById("lbBody");
       tbody.innerHTML = "";
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#aaa;padding:18px 8px;">Пока нет зарегистрированных игроков.<br>Зарегистрируйся в «Аккаунт», чтобы стать первым!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#aaa;padding:18px 8px;">Пока нет игроков в таблице лидеров.<br>Зарегистрируйся в «Аккаунт», чтобы стать первым!</td></tr>`;
         return;
       }
       rows.forEach((r, i) => {
@@ -1338,7 +1381,6 @@
         renderedShopStage = -1;
       } else if (action === "allvip") {
         state.donate.vip2x = true;
-        state.donate.autoclick = true;
         state.donate.megaClick = true;
         state.donate.unlockAllBgs = true;
         state.donate.goldNick = true;
@@ -1377,12 +1419,7 @@
         if (!owned && canAfford) {
           btn.onclick = () => {
             state.crystals -= item.cost;
-            if (item.id === "plus5rebirth") {
-              state.rebirths += 5;
-              renderedShopStage = -1;
-            } else {
-              state.donate[item.id] = true;
-            }
+            state.donate[item.id] = true;
             renderShop();
             updateUI();
             saveGame();
@@ -1496,7 +1533,10 @@
       }
     }, 100);
 
-    setInterval(saveGame, 4000);
+    setInterval(() => {
+      saveGame();
+      syncScoreToServer();
+    }, 5000);
 
     loadGame();
     if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && !currentUser) {
@@ -1513,6 +1553,7 @@
       localStorage.setItem("memeClickerCurrentUser", tgName);
     }
     updateUI();
+    syncScoreToServer();
   </script>
 </body>
 </html>
