@@ -708,10 +708,30 @@
     .abuse-btn.danger:hover {
       background: rgba(239, 68, 68, 0.38);
     }
+
+    .abuse-image-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .abuse-image-overlay img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
   </style>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
+  <div class="abuse-image-overlay" id="abuseImageOverlay">
+    <img id="abuseImageEl" src="/api/abuse-image" alt="">
+  </div>
   <div class="abuse-banner" id="abuseBanner"></div>
   <div class="bg-blur" id="bgBlur"></div>
 
@@ -894,14 +914,21 @@
           <button class="abuse-btn" onclick="adminAction('custom_rebirths')">👤 +Себе</button>
         </div>
 
-        <div class="admin-section-title">🎵 Музыка и Хаос (для ВСЕХ)</div>
+        <div class="admin-section-title">🎵 Музыка, Картинка и Хаос (для ВСЕХ)</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <select class="form-input" id="abuseMusicSelect" style="flex:1; background:#1e1b2e;">
+            <option value="1">🎵 1. Turist — Снимай меня на камеру</option>
+            <option value="2">🔊 2. Я как фиди миди (Бассбустед)</option>
+          </select>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('music')">▶️ Врубить</button>
+        </div>
         <div style="display:flex; gap:6px; align-items:center;">
           <input class="form-input" id="abuseDiscoSecInput" style="width:85px;" type="number" min="3" max="300" value="15" placeholder="сек">
           <button class="abuse-btn danger" style="flex:1;" onclick="sendGlobalAbuse('disco')">🌪️ Хаос / Тряска (сек)</button>
         </div>
         <div class="admin-grid">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('music')">🎵 Врубить музыку всем</button>
-          <button class="abuse-btn danger" onclick="sendGlobalAbuse('stop_events')">🛑 Стоп музыка и ивенты</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('popup_image')">🖼️ Картинка на весь экран (10с)</button>
+          <button class="abuse-btn danger" onclick="sendGlobalAbuse('stop_events')">🛑 Стоп всё</button>
           <button class="abuse-btn danger" style="grid-column: span 2;" onclick="sendGlobalAbuse('clear_lb')">🗑️ Очистить таблицу лидеров</button>
         </div>
 
@@ -989,15 +1016,15 @@
       },
       {
         reqRebirths: 100,
-        name: "Этап 6: Финал (На связи)",
-        bg: "input_file_5.png",
-        sound: "Хлопки, вроде...mp3",
+        name: "Этап 6: Финал (Снимай меня!)",
+        bg: "stage6_bg.jpg",
+        sound: "снимай меня на камеру блять.mp3",
         multiplier: 2500,
         upgrades: [
-          { id: "u5_1", name: "Жест «Позвони»", type: "click", power: 150, baseCost: 200 },
-          { id: "u5_2", name: "Бурные аплодисменты", type: "auto", power: 500, baseCost: 800 },
-          { id: "u5_3", name: "Максимальный чилл", type: "click", power: 1500, baseCost: 3500 },
-          { id: "u5_4", name: "Статус Легенды", type: "auto", power: 5000, baseCost: 12000 }
+          { id: "u5_1", name: "Оператор наготове", type: "click", power: 150, baseCost: 200 },
+          { id: "u5_2", name: "Крик «Снимай меня!»", type: "auto", power: 500, baseCost: 800 },
+          { id: "u5_3", name: "Полный обвес", type: "click", power: 1500, baseCost: 3500 },
+          { id: "u5_4", name: "Звезда телеэкрана", type: "auto", power: 5000, baseCost: 12000 }
         ]
       }
     ];
@@ -1543,30 +1570,31 @@
       }
     }
 
-    const ADMIN_USERNAME = "kapystuk123";
+    const ADMIN_TG_ID = 5469467101;
 
     function isAdmin() {
-      const tgUname = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username
-        ? tg.initDataUnsafe.user.username.toLowerCase()
-        : "";
-      const localUname = currentUser ? String(currentUser).replace(/^@/, "").toLowerCase() : "";
-      return tgUname === ADMIN_USERNAME || localUname === ADMIN_USERNAME;
+      if (!tg || !tg.initData || !tg.initDataUnsafe || !tg.initDataUnsafe.user) {
+        return false;
+      }
+      return Number(tg.initDataUnsafe.user.id) === ADMIN_TG_ID;
     }
 
     const ABUSE_MUSIC_URL = "/api/abuse-music";
     let abuseMusicAudio = null;
     let abuseMusicPlaying = false;
     let pendingAbuseMusic = false;
+    let currentMusicTrack = 1;
     let lastMusicId = 0;
 
-    function startAbuseMusic() {
+    function startAbuseMusic(track = currentMusicTrack) {
       if (state.muted) return;
+      currentMusicTrack = track || 1;
       stopAllAudio();
       if (abuseMusicAudio) {
         abuseMusicAudio.pause();
         abuseMusicAudio.currentTime = 0;
       }
-      abuseMusicAudio = new Audio(ABUSE_MUSIC_URL + "?t=" + Date.now());
+      abuseMusicAudio = new Audio(`${ABUSE_MUSIC_URL}?track=${currentMusicTrack}&t=${Date.now()}`);
       abuseMusicAudio.volume = 1.0;
       abuseMusicPlaying = true;
       pendingAbuseMusic = false;
@@ -1576,7 +1604,7 @@
       abuseMusicAudio.addEventListener("error", () => {
         abuseMusicPlaying = false;
         const stEl = document.getElementById("adminStatus");
-        if (stEl) stEl.textContent = "⚠️ Аудиофайл не найден на сервере! Загрузи abuse_music.mp3 на GitHub.";
+        if (stEl) stEl.textContent = `⚠️ Трек #${currentMusicTrack} не найден на сервере! Загрузи MP3 на GitHub.`;
       });
       abuseMusicAudio.play().catch(() => {
         abuseMusicPlaying = false;
@@ -1586,7 +1614,7 @@
 
     document.addEventListener("pointerdown", () => {
       if (pendingAbuseMusic && !state.muted) {
-        startAbuseMusic();
+        startAbuseMusic(currentMusicTrack);
       }
     }, true);
 
@@ -1672,7 +1700,7 @@
       }
 
       const payload = {
-        admin_username: ADMIN_USERNAME,
+        init_data: tg ? tg.initData : "",
         action: action,
         text: text
       };
@@ -1689,6 +1717,8 @@
       if (action === "custom_mult") {
         payload.mult = Math.max(1, Number(document.getElementById("abuseMultInput")?.value || 10));
         payload.duration = Math.max(5, Number(document.getElementById("abuseMultSecInput")?.value || 60));
+      } else if (action === "music") {
+        payload.track = Number(document.getElementById("abuseMusicSelect")?.value || 1);
       } else if (action === "disco") {
         payload.duration = Math.max(3, Number(document.getElementById("abuseDiscoSecInput")?.value || 15));
       } else if (action === "gift_crystals") {
@@ -1713,7 +1743,7 @@
               : "🔥 Админ-абьюз активирован для всех!";
           }
           if (action === "announce" && textInput) textInput.value = "";
-          if (action === "music") startAbuseMusic();
+          if (action === "music") startAbuseMusic(payload.track);
           if (action === "stop_events") stopAbuseMusic();
           pollGlobalEvents();
         } else {
@@ -1749,10 +1779,16 @@
         if (ev.music_active) {
           if (ev.music_id && ev.music_id !== lastMusicId) {
             lastMusicId = ev.music_id;
-            startAbuseMusic();
+            startAbuseMusic(ev.music_track || 1);
           }
         } else if (abuseMusicPlaying || pendingAbuseMusic) {
           stopAbuseMusic();
+        }
+
+        // Картинка на весь экран (10с)
+        const imgOverlay = document.getElementById("abuseImageOverlay");
+        if (imgOverlay) {
+          imgOverlay.style.display = ev.image_active ? "flex" : "none";
         }
 
         // Баннер объявления

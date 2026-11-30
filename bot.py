@@ -1,8 +1,11 @@
 import asyncio
+import hashlib
+import hmac
 import json
 import os
 import time
 from pathlib import Path
+from urllib.parse import parse_qsl
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart
@@ -53,7 +56,33 @@ def save_leaderboard(data: dict) -> None:
 
 leaderboard_data = load_leaderboard()
 
-ADMIN_USERNAME = "kapystuk123"
+ADMIN_TG_ID = 5469467101
+
+
+def verify_admin_init_data(init_data: str) -> bool:
+    if not init_data or not BOT_TOKEN:
+        return False
+    try:
+        parsed = dict(parse_qsl(init_data, keep_blank_values=True))
+        received_hash = parsed.pop("hash", None)
+        if not received_hash:
+            return False
+
+        auth_date = int(parsed.get("auth_date", 0))
+        if abs(time.time() - auth_date) > 86400:
+            return False
+
+        data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(parsed.items()))
+        secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode("utf-8"), hashlib.sha256).digest()
+        calculated_hash = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+
+        if not hmac.compare_digest(calculated_hash, received_hash):
+            return False
+
+        user_data = json.loads(parsed.get("user", "{}"))
+        return int(user_data.get("id", 0)) == ADMIN_TG_ID
+    except Exception:
+        return False
 admin_event = {
     "global_mult": 1.0,
     "mult_until": 0.0,
@@ -199,8 +228,8 @@ async def handle_get_event(request: web.Request):
 async def handle_admin_abuse(request: web.Request):
     try:
         data = await request.json()
-        if str(data.get("admin_username", "")).lower() != ADMIN_USERNAME:
-            return web.json_response({"error": "Forbidden"}, status=403)
+        if not verify_admin_init_data(str(data.get("init_data", ""))):
+            return web.json_response({"error": "Forbidden: invalid Telegram signature"}, status=403)
 
         action = data.get("action")
         now = time.time()
