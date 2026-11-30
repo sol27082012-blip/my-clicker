@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
@@ -51,6 +52,20 @@ def save_leaderboard(data: dict) -> None:
 
 
 leaderboard_data = load_leaderboard()
+
+ADMIN_USERNAME = "kapystuk123"
+admin_event = {
+    "global_mult": 1.0,
+    "mult_until": 0.0,
+    "disco_until": 0.0,
+    "music_id": 0,
+    "music_until": 0.0,
+    "announcement": "",
+    "announce_until": 0.0,
+    "gift_id": 0,
+    "gift_crystals": 0,
+    "gift_money": 0,
+}
 
 
 @dp.message(CommandStart())
@@ -146,12 +161,99 @@ async def handle_get_leaderboard(request: web.Request):
     )
 
 
+async def handle_get_event(request: web.Request):
+    now = time.time()
+    mult = admin_event["global_mult"] if now < admin_event["mult_until"] else 1.0
+    disco = now < admin_event["disco_until"]
+    music_active = now < admin_event["music_until"]
+    ann = admin_event["announcement"] if now < admin_event["announce_until"] else ""
+    return web.json_response(
+        {
+            "global_mult": mult,
+            "disco_active": disco,
+            "music_active": music_active,
+            "music_id": admin_event["music_id"],
+            "announcement": ann,
+            "gift_id": admin_event["gift_id"],
+            "gift_crystals": admin_event["gift_crystals"],
+            "gift_money": admin_event["gift_money"],
+        },
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
+
+
+async def handle_admin_abuse(request: web.Request):
+    try:
+        data = await request.json()
+        if str(data.get("admin_username", "")).lower() != ADMIN_USERNAME:
+            return web.json_response({"error": "Forbidden"}, status=403)
+
+        action = data.get("action")
+        now = time.time()
+
+        if action == "custom_mult":
+            mult = max(1.0, min(100000.0, float(data.get("mult", 10))))
+            duration = max(5, min(3600, int(data.get("duration", 60))))
+            admin_event["global_mult"] = mult
+            admin_event["mult_until"] = now + duration
+            mult_str = int(mult) if mult.is_integer() else mult
+            admin_event["announcement"] = f"🔥 АДМИН-АБЬЮЗ: x{mult_str} ДОХОД ДЛЯ ВСЕХ НА {duration} СЕК!"
+            admin_event["announce_until"] = now + duration
+        elif action == "gift_crystals":
+            amt = max(1, int(data.get("amount", 100)))
+            admin_event["gift_id"] += 1
+            admin_event["gift_crystals"] = amt
+            admin_event["gift_money"] = 0
+            admin_event["announcement"] = f"💎 АДМИН РАЗДАЛ ВСЕМ +{amt:,} КРИСТАЛЛОВ!".replace(",", " ")
+            admin_event["announce_until"] = now + 15
+        elif action == "gift_money":
+            amt = max(1, int(data.get("amount", 1000000)))
+            admin_event["gift_id"] += 1
+            admin_event["gift_crystals"] = 0
+            admin_event["gift_money"] = amt
+            admin_event["announcement"] = f"💰 АДМИН РАЗДАЛ ВСЕМ +{amt:,} ₽!".replace(",", " ")
+            admin_event["announce_until"] = now + 15
+        elif action == "music":
+            admin_event["music_id"] += 1
+            admin_event["music_until"] = now + 60
+            admin_event["announcement"] = "🎵 АДМИН ВРУБИЛ МУЗЫКУ НА ВСЮ!"
+            admin_event["announce_until"] = now + 20
+        elif action == "disco":
+            admin_event["disco_until"] = now + 15
+            admin_event["announcement"] = "🌪️ АДМИН ВКЛЮЧИЛ РЕЖИМ ХАОСА!"
+            admin_event["announce_until"] = now + 15
+        elif action == "announce":
+            txt = str(data.get("text", "")).strip()[:100]
+            admin_event["announcement"] = f"📢 АДМИН: {txt}"
+            admin_event["announce_until"] = now + 20
+        elif action == "clear_lb":
+            leaderboard_data.clear()
+            save_leaderboard(leaderboard_data)
+            admin_event["announcement"] = "🗑️ АДМИН ОБНУЛИЛ ТАБЛИЦУ ЛИДЕРОВ!"
+            admin_event["announce_until"] = now + 12
+        elif action == "stop_events":
+            admin_event["global_mult"] = 1.0
+            admin_event["mult_until"] = 0.0
+            admin_event["disco_until"] = 0.0
+            admin_event["music_until"] = 0.0
+            admin_event["announcement"] = ""
+            admin_event["announce_until"] = 0.0
+        else:
+            return web.json_response({"error": "Unknown action"}, status=400)
+
+        return web.json_response({"ok": True})
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+
 async def start_web_server():
     app = web.Application()
     app.router.add_get("/", handle_index)
     app.router.add_post("/api/create-invoice", handle_create_invoice)
     app.router.add_post("/api/score", handle_post_score)
     app.router.add_get("/api/leaderboard", handle_get_leaderboard)
+    app.router.add_get("/api/event", handle_get_event)
+    app.router.add_post("/api/admin/abuse", handle_admin_abuse)
     app.router.add_static("/", path=BASE_DIR, show_index=False)
 
     runner = web.AppRunner(app)

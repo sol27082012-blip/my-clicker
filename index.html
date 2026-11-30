@@ -615,10 +615,104 @@
       .click-zone { height: 54%; }
       .money { font-size: 28px; }
     }
+
+    /* Глобальный баннер админ-абьюза */
+    .abuse-banner {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: linear-gradient(90deg, #dc2626, #9333ea, #dc2626);
+      background-size: 200% 100%;
+      animation: abuseGrad 2s linear infinite;
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 2px solid #fde047;
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.8);
+      text-align: center;
+      max-width: 92%;
+      display: none;
+      pointer-events: none;
+    }
+
+    @keyframes abuseGrad {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    body.chaos-mode {
+      animation: chaosShake 0.15s infinite, chaosHue 0.5s linear infinite;
+    }
+
+    @keyframes chaosShake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(4px, -4px) rotate(0.8deg); }
+      50% { transform: translate(-4px, 4px) rotate(-0.8deg); }
+      75% { transform: translate(4px, 4px) rotate(0.5deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
+    @keyframes chaosHue {
+      0% { filter: hue-rotate(0deg) saturate(1.8); }
+      100% { filter: hue-rotate(360deg) saturate(1.8); }
+    }
+
+    .ctrl-btn.admin-btn {
+      background: linear-gradient(135deg, #7e22ce, #db2777);
+      color: #fff;
+      border-color: #f0abfc;
+      display: none;
+    }
+
+    .admin-section-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #e879f9;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-top: 4px;
+    }
+
+    .admin-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .abuse-btn {
+      background: rgba(192, 132, 252, 0.16);
+      color: #f5d0fe;
+      border: 1px solid #c084fc;
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    .abuse-btn:hover {
+      background: rgba(192, 132, 252, 0.32);
+    }
+
+    .abuse-btn.danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border-color: #ef4444;
+    }
+
+    .abuse-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.38);
+    }
   </style>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
+  <div class="abuse-banner" id="abuseBanner"></div>
   <div class="bg-blur" id="bgBlur"></div>
 
   <div class="app">
@@ -646,6 +740,7 @@
         <button class="ctrl-btn donate-btn" id="donateModalBtn">💎 Донат</button>
         <button class="ctrl-btn" id="authModalBtn">👤 Аккаунт</button>
         <button class="ctrl-btn" id="muteBtn">🔊 Звук</button>
+        <button class="ctrl-btn admin-btn" id="adminModalBtn">👑 Админ</button>
       </div>
     </div>
 
@@ -749,6 +844,58 @@
     </div>
   </div>
 
+  <!-- Модальное окно: Админ-абьюз панель -->
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>👑 Админ-абьюз (@Kapystuk123)</h2>
+        <button class="close-btn" onclick="closeModal('adminModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="admin-section-title">🔥 Глобальный множитель (для ВСЕХ)</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input class="form-input" id="abuseMultInput" style="width:90px;" type="number" min="1" max="100000" value="10" placeholder="x">
+          <input class="form-input" id="abuseMultSecInput" style="width:85px;" type="number" min="5" max="3600" value="60" placeholder="сек">
+          <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('custom_mult')">🔥 Включить x всем</button>
+        </div>
+
+        <div class="admin-section-title">💎 Выдать донат (кристаллы)</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input class="form-input" id="abuseCrystalsInput" style="flex:1;" type="number" min="1" value="100" placeholder="Кол-во 💎">
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals')">🌍 Всем</button>
+          <button class="abuse-btn" onclick="adminAction('custom_crystals')">👤 Себе</button>
+        </div>
+
+        <div class="admin-section-title">💰 Выдать деньги (₽)</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input class="form-input" id="abuseMoneyInput" style="flex:1;" type="number" min="1" value="1000000" placeholder="Сумма ₽">
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money')">🌍 Всем</button>
+          <button class="abuse-btn" onclick="adminAction('custom_money')">👤 Себе</button>
+        </div>
+
+        <div class="admin-section-title">🎵 Музыка и Хаос (для ВСЕХ)</div>
+        <div class="admin-grid">
+          <button class="abuse-btn" onclick="sendGlobalAbuse('music')">🎵 Врубить музыку всем</button>
+          <button class="abuse-btn danger" onclick="sendGlobalAbuse('disco')">🌪️ Хаос / Тряска (15с)</button>
+          <button class="abuse-btn danger" onclick="sendGlobalAbuse('stop_events')">🛑 Стоп музыка и ивенты</button>
+          <button class="abuse-btn danger" onclick="sendGlobalAbuse('clear_lb')">🗑️ Очистить лидеров</button>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-top:2px;">
+          <input class="form-input" id="abuseAnnounceInput" style="flex:1;" type="text" maxlength="100" placeholder="Объявление на весь экран...">
+          <button class="abuse-btn" onclick="sendGlobalAbuse('announce')">📢 Сказать</button>
+        </div>
+
+        <div class="admin-section-title" style="margin-top:4px;">👤 Быстро себе</div>
+        <div class="admin-grid">
+          <button class="abuse-btn" onclick="adminAction('rebirths')">+25 перерожд.</button>
+          <button class="abuse-btn" onclick="adminAction('allvip')">Всё VIP + фоны</button>
+        </div>
+        <div id="adminStatus" style="font-size:12px;color:#4ade80;text-align:center;min-height:16px;"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const STAGES = [
       {
@@ -834,7 +981,7 @@
     const DONATE_ITEMS = [
       { id: "vip2x", name: "VIP-статус (x2 доход)", desc: "Удваивает весь доход навсегда", cost: 100, once: true },
       { id: "megaClick", name: "Мега-клик (x3)", desc: "Утраивает силу каждого клика навсегда", cost: 200, once: true },
-      { id: "unlockAllBgs", name: "Открыть все фоны", desc: "Доступ ко всем 6 фонам и звукам сразу", cost: 300, once: true },
+      { id: "plus25rebirth", name: "+25 перерождений", desc: "Мгновенно добавляет 25 перерождений", cost: 300, once: false },
       { id: "goldNick", name: "Золотой ник 👑", desc: "Выделяет твой ник в таблице лидеров", cost: 75, once: true }
     ];
 
@@ -941,10 +1088,13 @@
       return getMaxUnlockedStageIndex();
     }
 
+    let globalEventMult = 1;
+
     function getMultiplier() {
       const stage = STAGES[getMaxUnlockedStageIndex()];
       let mult = stage.multiplier * (1 + state.rebirths * 0.5);
       if (state.donate.vip2x) mult *= 2;
+      mult *= globalEventMult;
       return mult;
     }
 
@@ -1072,6 +1222,8 @@
       }
 
       document.getElementById("muteBtn").textContent = state.muted ? "🔇 Выкл" : "🔊 Звук";
+      const adminBtn = document.getElementById("adminModalBtn");
+      if (adminBtn) adminBtn.style.display = isAdmin() ? "inline-block" : "none";
 
       const stage = STAGES[maxIdx];
       const items = document.querySelectorAll(".upgrade-item");
@@ -1102,7 +1254,9 @@
       const gain = getClickPower();
       state.money += gain;
 
-      if (!state.muted) {
+      if (pendingAbuseMusic && !state.muted) {
+        startAbuseMusic();
+      } else if (!state.muted && !abuseMusicPlaying) {
         const stage = STAGES[getDisplayStageIndex()];
         const sfx = new Audio(stage.sound);
         activeAudios.push(sfx);
@@ -1145,7 +1299,10 @@
     // Звук
     document.getElementById("muteBtn").addEventListener("click", () => {
       state.muted = !state.muted;
-      if (state.muted) stopAllAudio();
+      if (state.muted) {
+        stopAllAudio();
+        stopAbuseMusic();
+      }
       updateUI();
       saveGame();
     });
@@ -1372,12 +1529,55 @@
       return tgUname === ADMIN_USERNAME || localUname === ADMIN_USERNAME;
     }
 
+    const ABUSE_MUSIC_FILE = "abuse_music.mp3";
+    let abuseMusicAudio = null;
+    let abuseMusicPlaying = false;
+    let pendingAbuseMusic = false;
+    let lastMusicId = 0;
+
+    function startAbuseMusic() {
+      if (state.muted) return;
+      stopAllAudio();
+      if (abuseMusicAudio) {
+        abuseMusicAudio.pause();
+        abuseMusicAudio.currentTime = 0;
+      }
+      abuseMusicAudio = new Audio(ABUSE_MUSIC_FILE);
+      abuseMusicPlaying = true;
+      pendingAbuseMusic = false;
+      abuseMusicAudio.addEventListener("ended", () => {
+        abuseMusicPlaying = false;
+      });
+      abuseMusicAudio.play().catch(() => {
+        abuseMusicPlaying = false;
+        pendingAbuseMusic = true;
+      });
+    }
+
+    function stopAbuseMusic() {
+      pendingAbuseMusic = false;
+      abuseMusicPlaying = false;
+      if (abuseMusicAudio) {
+        abuseMusicAudio.pause();
+        abuseMusicAudio.currentTime = 0;
+      }
+    }
+
     function adminAction(action) {
       if (!isAdmin()) return;
+      const stEl = document.getElementById("adminStatus");
       if (action === "crystals") {
         state.crystals += 10000;
+      } else if (action === "custom_crystals") {
+        const val = Math.max(1, Number(document.getElementById("abuseCrystalsInput")?.value || 100));
+        state.crystals += val;
+      } else if (action === "money") {
+        state.money += 100000000;
+      } else if (action === "custom_money") {
+        const val = Math.max(1, Number(document.getElementById("abuseMoneyInput")?.value || 1000000));
+        state.money += val;
       } else if (action === "rebirths") {
-        state.rebirths += 10;
+        state.rebirths += 25;
         renderedShopStage = -1;
       } else if (action === "allvip") {
         state.donate.vip2x = true;
@@ -1389,7 +1589,112 @@
       updateUI();
       saveGame();
       renderDonateModal();
+      syncScoreToServer();
+      if (stEl) stEl.textContent = "✅ Выдано себе!";
     }
+
+    async function sendGlobalAbuse(action) {
+      if (!isAdmin()) return;
+      const stEl = document.getElementById("adminStatus");
+      const textInput = document.getElementById("abuseAnnounceInput");
+      const text = textInput ? textInput.value.trim() : "";
+      if (action === "announce" && !text) {
+        if (stEl) stEl.textContent = "Введи текст объявления!";
+        return;
+      }
+
+      const payload = {
+        admin_username: ADMIN_USERNAME,
+        action: action,
+        text: text
+      };
+
+      if (action === "custom_mult") {
+        payload.mult = Math.max(1, Number(document.getElementById("abuseMultInput")?.value || 10));
+        payload.duration = Math.max(5, Number(document.getElementById("abuseMultSecInput")?.value || 60));
+      } else if (action === "gift_crystals") {
+        payload.amount = Math.max(1, Number(document.getElementById("abuseCrystalsInput")?.value || 100));
+      } else if (action === "gift_money") {
+        payload.amount = Math.max(1, Number(document.getElementById("abuseMoneyInput")?.value || 1000000));
+      }
+
+      try {
+        const res = await fetch("/api/admin/abuse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          if (stEl) stEl.textContent = "🔥 Админ-абьюз активирован для всех!";
+          if (action === "announce" && textInput) textInput.value = "";
+          if (action === "music") startAbuseMusic();
+          if (action === "stop_events") stopAbuseMusic();
+          pollGlobalEvents();
+        } else {
+          if (stEl) stEl.textContent = "Ошибка: " + (data.error || "нет доступа");
+        }
+      } catch (e) {
+        if (stEl) stEl.textContent = "Ошибка соединения с сервером";
+      }
+    }
+
+    async function pollGlobalEvents() {
+      try {
+        const res = await fetch("/api/event", { cache: "no-store" });
+        if (!res.ok) return;
+        const ev = await res.json();
+
+        // Глобальный множитель
+        const newMult = ev.global_mult || 1;
+        if (newMult !== globalEventMult) {
+          globalEventMult = newMult;
+          renderShop();
+          updateUI();
+        }
+
+        // Хаос / Диско-тряска
+        document.body.classList.toggle("chaos-mode", !!ev.disco_active);
+
+        // Глобальная музыка (выключает остальные звуки)
+        if (ev.music_active) {
+          if (ev.music_id && ev.music_id !== lastMusicId) {
+            lastMusicId = ev.music_id;
+            startAbuseMusic();
+          }
+        } else if (abuseMusicPlaying || pendingAbuseMusic) {
+          stopAbuseMusic();
+        }
+
+        // Баннер объявления
+        const banner = document.getElementById("abuseBanner");
+        if (banner) {
+          if (ev.announcement) {
+            banner.textContent = ev.announcement;
+            banner.style.display = "block";
+          } else {
+            banner.style.display = "none";
+          }
+        }
+
+        // Раздача подарков от админа (1 раз на каждый gift_id)
+        const lastGift = Number(localStorage.getItem("memeClickerLastGiftId") || "0");
+        if (ev.gift_id && ev.gift_id > lastGift) {
+          localStorage.setItem("memeClickerLastGiftId", String(ev.gift_id));
+          if (ev.gift_crystals > 0) state.crystals += ev.gift_crystals;
+          if (ev.gift_money > 0) state.money += ev.gift_money;
+          saveGame();
+          updateUI();
+        }
+      } catch (e) {}
+    }
+
+    document.getElementById("adminModalBtn").addEventListener("click", () => {
+      if (!isAdmin()) return;
+      const stEl = document.getElementById("adminStatus");
+      if (stEl) stEl.textContent = "";
+      openModal("adminModal");
+    });
 
     function renderDonateModal() {
       const adminEl = document.getElementById("adminPanel");
@@ -1419,7 +1724,12 @@
         if (!owned && canAfford) {
           btn.onclick = () => {
             state.crystals -= item.cost;
-            state.donate[item.id] = true;
+            if (item.id === "plus25rebirth") {
+              state.rebirths += 25;
+              renderedShopStage = -1;
+            } else {
+              state.donate[item.id] = true;
+            }
             renderShop();
             updateUI();
             saveGame();
@@ -1554,6 +1864,8 @@
     }
     updateUI();
     syncScoreToServer();
+    pollGlobalEvents();
+    setInterval(pollGlobalEvents, 3000);
   </script>
 </body>
 </html>
