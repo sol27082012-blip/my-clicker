@@ -59,7 +59,9 @@ admin_event = {
     "mult_until": 0.0,
     "disco_until": 0.0,
     "music_id": 0,
+    "music_track": 1,
     "music_until": 0.0,
+    "image_until": 0.0,
     "announcement": "",
     "announce_until": 0.0,
     "gift_id": 0,
@@ -169,6 +171,7 @@ async def handle_get_event(request: web.Request):
     mult = admin_event["global_mult"] if now < admin_event["mult_until"] else 1.0
     disco = now < admin_event["disco_until"]
     music_active = now < admin_event["music_until"]
+    image_active = now < admin_event["image_until"]
     ann = admin_event["announcement"] if now < admin_event["announce_until"] else ""
 
     username = request.query.get("username", "").strip().lstrip("@").lower()
@@ -180,6 +183,8 @@ async def handle_get_event(request: web.Request):
             "disco_active": disco,
             "music_active": music_active,
             "music_id": admin_event["music_id"],
+            "music_track": admin_event["music_track"],
+            "image_active": image_active,
             "announcement": ann,
             "gift_id": admin_event["gift_id"],
             "gift_crystals": admin_event["gift_crystals"],
@@ -273,10 +278,19 @@ async def handle_admin_abuse(request: web.Request):
                 admin_event["announcement"] = f"🔄 АДМИН РАЗДАЛ ВСЕМ +{amt} ПЕРЕРОЖДЕНИЙ!"
                 admin_event["announce_until"] = now + 15
         elif action == "music":
+            track = int(data.get("track", 1))
+            if track not in (1, 2):
+                track = 1
             admin_event["music_id"] += 1
+            admin_event["music_track"] = track
             admin_event["music_until"] = now + 60
-            admin_event["announcement"] = "🎵 АДМИН ВРУБИЛ МУЗЫКУ НА ВСЮ!"
+            track_name = "Turist" if track == 1 else "Фиди Миди (Бассбустед)"
+            admin_event["announcement"] = f"🎵 АДМИН ВРУБИЛ: {track_name}!"
             admin_event["announce_until"] = now + 20
+        elif action == "popup_image":
+            admin_event["image_until"] = now + 10
+            admin_event["announcement"] = "🖼️ АДМИН ПОКАЗАЛ КАРТИНКУ!"
+            admin_event["announce_until"] = now + 10
         elif action == "disco":
             duration = max(3, min(300, int(data.get("duration", 15))))
             admin_event["disco_until"] = now + duration
@@ -296,6 +310,7 @@ async def handle_admin_abuse(request: web.Request):
             admin_event["mult_until"] = 0.0
             admin_event["disco_until"] = 0.0
             admin_event["music_until"] = 0.0
+            admin_event["image_until"] = 0.0
             admin_event["announcement"] = ""
             admin_event["announce_until"] = 0.0
         else:
@@ -307,14 +322,35 @@ async def handle_admin_abuse(request: web.Request):
 
 
 async def handle_abuse_music(request: web.Request):
-    direct = BASE_DIR / "abuse_music.mp3"
-    if direct.exists():
-        return web.FileResponse(direct)
-    for p in BASE_DIR.glob("*.mp3"):
-        name_low = p.name.lower()
-        if "turist" in name_low or "снима" in name_low or "abuse" in name_low:
+    track = request.query.get("track", "1").strip()
+    if track == "2":
+        for fname in ("abuse_music_2.mp3", "Я как фиди миди бассбустед.mp3"):
+            p = BASE_DIR / fname
+            if p.exists():
+                return web.FileResponse(p)
+        for p in BASE_DIR.glob("*.mp3"):
+            nl = p.name.lower()
+            if "фиди" in nl or "бассбуст" in nl or "fidi" in nl or "music_2" in nl:
+                return web.FileResponse(p)
+        return web.Response(status=404, text="Track 2 not found")
+
+    for fname in ("abuse_music_1.mp3", "abuse_music.mp3"):
+        p = BASE_DIR / fname
+        if p.exists():
             return web.FileResponse(p)
-    return web.Response(status=404, text="Music file not found")
+    for p in BASE_DIR.glob("*.mp3"):
+        nl = p.name.lower()
+        if "turist" in nl or "снима" in nl or "abuse" in nl:
+            return web.FileResponse(p)
+    return web.Response(status=404, text="Track 1 not found")
+
+
+async def handle_abuse_image(request: web.Request):
+    for fname in ("abuse_image.png", "abuse_image.jpg", "image_53d9ac.png", "input_file_9.png"):
+        p = BASE_DIR / fname
+        if p.exists():
+            return web.FileResponse(p)
+    return web.Response(status=404, text="Abuse image not found")
 
 
 async def start_web_server():
@@ -326,6 +362,7 @@ async def start_web_server():
     app.router.add_get("/api/event", handle_get_event)
     app.router.add_post("/api/admin/abuse", handle_admin_abuse)
     app.router.add_get("/api/abuse-music", handle_abuse_music)
+    app.router.add_get("/api/abuse-image", handle_abuse_image)
     app.router.add_static("/", path=BASE_DIR, show_index=False)
 
     runner = web.AppRunner(app)
