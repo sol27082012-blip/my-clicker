@@ -65,6 +65,7 @@ admin_event = {
     "gift_id": 0,
     "gift_crystals": 0,
     "gift_money": 0,
+    "gift_rebirths": 0,
 }
 personal_gifts = {}
 personal_gift_seq = 0
@@ -183,6 +184,7 @@ async def handle_get_event(request: web.Request):
             "gift_id": admin_event["gift_id"],
             "gift_crystals": admin_event["gift_crystals"],
             "gift_money": admin_event["gift_money"],
+            "gift_rebirths": admin_event["gift_rebirths"],
             "personal_gifts": my_gifts,
         },
         headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
@@ -214,7 +216,7 @@ async def handle_admin_abuse(request: web.Request):
                 personal_gift_seq += 1
                 key = target.lower()
                 personal_gifts.setdefault(key, []).append(
-                    {"id": personal_gift_seq, "crystals": amt, "money": 0}
+                    {"id": personal_gift_seq, "crystals": amt, "money": 0, "rebirths": 0}
                 )
                 personal_gifts[key] = personal_gifts[key][-20:]
                 admin_event["announcement"] = f"💎 АДМИН ВЫДАЛ {target} +{amt:,} КРИСТАЛЛОВ!".replace(",", " ")
@@ -223,25 +225,52 @@ async def handle_admin_abuse(request: web.Request):
                 admin_event["gift_id"] += 1
                 admin_event["gift_crystals"] = amt
                 admin_event["gift_money"] = 0
+                admin_event["gift_rebirths"] = 0
                 admin_event["announcement"] = f"💎 АДМИН РАЗДАЛ ВСЕМ +{amt:,} КРИСТАЛЛОВ!".replace(",", " ")
                 admin_event["announce_until"] = now + 15
-        elif action == "gift_money":
+        elif action in ("gift_money", "take_money"):
             amt = max(1, int(data.get("amount", 1000000)))
+            signed = -amt if action == "take_money" else amt
             target = str(data.get("target", "")).strip().lstrip("@")
             if target:
                 personal_gift_seq += 1
                 key = target.lower()
                 personal_gifts.setdefault(key, []).append(
-                    {"id": personal_gift_seq, "crystals": 0, "money": amt}
+                    {"id": personal_gift_seq, "crystals": 0, "money": signed, "rebirths": 0}
                 )
                 personal_gifts[key] = personal_gifts[key][-20:]
-                admin_event["announcement"] = f"💰 АДМИН ВЫДАЛ {target} +{amt:,} ₽!".replace(",", " ")
+                verb = "ЗАБРАЛ У" if signed < 0 else "ВЫДАЛ"
+                sign_str = "-" if signed < 0 else "+"
+                admin_event["announcement"] = f"💰 АДМИН {verb} {target} {sign_str}{amt:,} ₽!".replace(",", " ")
                 admin_event["announce_until"] = now + 12
             else:
                 admin_event["gift_id"] += 1
                 admin_event["gift_crystals"] = 0
-                admin_event["gift_money"] = amt
+                admin_event["gift_money"] = signed
+                admin_event["gift_rebirths"] = 0
                 admin_event["announcement"] = f"💰 АДМИН РАЗДАЛ ВСЕМ +{amt:,} ₽!".replace(",", " ")
+                admin_event["announce_until"] = now + 15
+        elif action in ("gift_rebirths", "take_rebirths"):
+            amt = max(1, int(data.get("amount", 5)))
+            signed = -amt if action == "take_rebirths" else amt
+            target = str(data.get("target", "")).strip().lstrip("@")
+            if target:
+                personal_gift_seq += 1
+                key = target.lower()
+                personal_gifts.setdefault(key, []).append(
+                    {"id": personal_gift_seq, "crystals": 0, "money": 0, "rebirths": signed}
+                )
+                personal_gifts[key] = personal_gifts[key][-20:]
+                verb = "СНЯЛ У" if signed < 0 else "ВЫДАЛ"
+                sign_str = "-" if signed < 0 else "+"
+                admin_event["announcement"] = f"🔄 АДМИН {verb} {target} {sign_str}{amt} ПЕРЕРОЖД.!"
+                admin_event["announce_until"] = now + 12
+            else:
+                admin_event["gift_id"] += 1
+                admin_event["gift_crystals"] = 0
+                admin_event["gift_money"] = 0
+                admin_event["gift_rebirths"] = signed
+                admin_event["announcement"] = f"🔄 АДМИН РАЗДАЛ ВСЕМ +{amt} ПЕРЕРОЖДЕНИЙ!"
                 admin_event["announce_until"] = now + 15
         elif action == "music":
             admin_event["music_id"] += 1
@@ -249,9 +278,10 @@ async def handle_admin_abuse(request: web.Request):
             admin_event["announcement"] = "🎵 АДМИН ВРУБИЛ МУЗЫКУ НА ВСЮ!"
             admin_event["announce_until"] = now + 20
         elif action == "disco":
-            admin_event["disco_until"] = now + 15
-            admin_event["announcement"] = "🌪️ АДМИН ВКЛЮЧИЛ РЕЖИМ ХАОСА!"
-            admin_event["announce_until"] = now + 15
+            duration = max(3, min(300, int(data.get("duration", 15))))
+            admin_event["disco_until"] = now + duration
+            admin_event["announcement"] = f"🌪️ АДМИН ВКЛЮЧИЛ РЕЖИМ ХАОСА НА {duration} СЕК!"
+            admin_event["announce_until"] = now + duration
         elif action == "announce":
             txt = str(data.get("text", "")).strip()[:100]
             admin_event["announcement"] = f"📢 АДМИН: {txt}"
@@ -276,6 +306,17 @@ async def handle_admin_abuse(request: web.Request):
         return web.json_response({"error": str(e)}, status=500)
 
 
+async def handle_abuse_music(request: web.Request):
+    direct = BASE_DIR / "abuse_music.mp3"
+    if direct.exists():
+        return web.FileResponse(direct)
+    for p in BASE_DIR.glob("*.mp3"):
+        name_low = p.name.lower()
+        if "turist" in name_low or "снима" in name_low or "abuse" in name_low:
+            return web.FileResponse(p)
+    return web.Response(status=404, text="Music file not found")
+
+
 async def start_web_server():
     app = web.Application()
     app.router.add_get("/", handle_index)
@@ -284,6 +325,7 @@ async def start_web_server():
     app.router.add_get("/api/leaderboard", handle_get_leaderboard)
     app.router.add_get("/api/event", handle_get_event)
     app.router.add_post("/api/admin/abuse", handle_admin_abuse)
+    app.router.add_get("/api/abuse-music", handle_abuse_music)
     app.router.add_static("/", path=BASE_DIR, show_index=False)
 
     runner = web.AppRunner(app)

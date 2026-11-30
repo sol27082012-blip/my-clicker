@@ -876,20 +876,33 @@
           <button class="abuse-btn" onclick="adminAction('custom_crystals')">👤 Себе</button>
         </div>
 
-        <div class="admin-section-title">💰 Выдать деньги (₽)</div>
+        <div class="admin-section-title">💰 Деньги (₽) — выдать или забрать</div>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <input class="form-input" id="abuseMoneyInput" style="flex:1; min-width:90px;" type="number" min="1" value="1000000" placeholder="Сумма ₽">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', false)">🌍 Всем</button>
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', true)">🎯 Игроку</button>
-          <button class="abuse-btn" onclick="adminAction('custom_money')">👤 Себе</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', false)">🌍 +Всем</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', true)">🎯 +Игроку</button>
+          <button class="abuse-btn danger" onclick="sendGlobalAbuse('take_money', true)">➖ -Игроку</button>
+          <button class="abuse-btn" onclick="adminAction('custom_money')">👤 +Себе</button>
+        </div>
+
+        <div class="admin-section-title">🔄 Перерождения — выдать или забрать</div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <input class="form-input" id="abuseRebirthInput" style="flex:1; min-width:90px;" type="number" min="1" value="5" placeholder="Кол-во">
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_rebirths', false)">🌍 +Всем</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_rebirths', true)">🎯 +Игроку</button>
+          <button class="abuse-btn danger" onclick="sendGlobalAbuse('take_rebirths', true)">➖ -Игроку</button>
+          <button class="abuse-btn" onclick="adminAction('custom_rebirths')">👤 +Себе</button>
         </div>
 
         <div class="admin-section-title">🎵 Музыка и Хаос (для ВСЕХ)</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input class="form-input" id="abuseDiscoSecInput" style="width:85px;" type="number" min="3" max="300" value="15" placeholder="сек">
+          <button class="abuse-btn danger" style="flex:1;" onclick="sendGlobalAbuse('disco')">🌪️ Хаос / Тряска (сек)</button>
+        </div>
         <div class="admin-grid">
           <button class="abuse-btn" onclick="sendGlobalAbuse('music')">🎵 Врубить музыку всем</button>
-          <button class="abuse-btn danger" onclick="sendGlobalAbuse('disco')">🌪️ Хаос / Тряска (15с)</button>
           <button class="abuse-btn danger" onclick="sendGlobalAbuse('stop_events')">🛑 Стоп музыка и ивенты</button>
-          <button class="abuse-btn danger" onclick="sendGlobalAbuse('clear_lb')">🗑️ Очистить лидеров</button>
+          <button class="abuse-btn danger" style="grid-column: span 2;" onclick="sendGlobalAbuse('clear_lb')">🗑️ Очистить таблицу лидеров</button>
         </div>
 
         <div style="display:flex; gap:6px; margin-top:2px;">
@@ -1540,7 +1553,7 @@
       return tgUname === ADMIN_USERNAME || localUname === ADMIN_USERNAME;
     }
 
-    const ABUSE_MUSIC_FILE = "abuse_music.mp3";
+    const ABUSE_MUSIC_URL = "/api/abuse-music";
     let abuseMusicAudio = null;
     let abuseMusicPlaying = false;
     let pendingAbuseMusic = false;
@@ -1553,17 +1566,29 @@
         abuseMusicAudio.pause();
         abuseMusicAudio.currentTime = 0;
       }
-      abuseMusicAudio = new Audio(ABUSE_MUSIC_FILE);
+      abuseMusicAudio = new Audio(ABUSE_MUSIC_URL + "?t=" + Date.now());
+      abuseMusicAudio.volume = 1.0;
       abuseMusicPlaying = true;
       pendingAbuseMusic = false;
       abuseMusicAudio.addEventListener("ended", () => {
         abuseMusicPlaying = false;
+      });
+      abuseMusicAudio.addEventListener("error", () => {
+        abuseMusicPlaying = false;
+        const stEl = document.getElementById("adminStatus");
+        if (stEl) stEl.textContent = "⚠️ Аудиофайл не найден на сервере! Загрузи abuse_music.mp3 на GitHub.";
       });
       abuseMusicAudio.play().catch(() => {
         abuseMusicPlaying = false;
         pendingAbuseMusic = true;
       });
     }
+
+    document.addEventListener("pointerdown", () => {
+      if (pendingAbuseMusic && !state.muted) {
+        startAbuseMusic();
+      }
+    }, true);
 
     function stopAbuseMusic() {
       pendingAbuseMusic = false;
@@ -1589,6 +1614,10 @@
         state.money += val;
       } else if (action === "rebirths") {
         state.rebirths += 25;
+        renderedShopStage = -1;
+      } else if (action === "custom_rebirths") {
+        const val = Math.max(1, Number(document.getElementById("abuseRebirthInput")?.value || 5));
+        state.rebirths += val;
         renderedShopStage = -1;
       } else if (action === "allvip") {
         state.donate.vip2x = true;
@@ -1660,10 +1689,14 @@
       if (action === "custom_mult") {
         payload.mult = Math.max(1, Number(document.getElementById("abuseMultInput")?.value || 10));
         payload.duration = Math.max(5, Number(document.getElementById("abuseMultSecInput")?.value || 60));
+      } else if (action === "disco") {
+        payload.duration = Math.max(3, Number(document.getElementById("abuseDiscoSecInput")?.value || 15));
       } else if (action === "gift_crystals") {
         payload.amount = Math.max(1, Number(document.getElementById("abuseCrystalsInput")?.value || 100));
-      } else if (action === "gift_money") {
+      } else if (action === "gift_money" || action === "take_money") {
         payload.amount = Math.max(1, Number(document.getElementById("abuseMoneyInput")?.value || 1000000));
+      } else if (action === "gift_rebirths" || action === "take_rebirths") {
+        payload.amount = Math.max(1, Number(document.getElementById("abuseRebirthInput")?.value || 5));
       }
 
       try {
@@ -1737,28 +1770,42 @@
         const lastGift = Number(localStorage.getItem("memeClickerLastGiftId") || "0");
         if (ev.gift_id && ev.gift_id > lastGift) {
           localStorage.setItem("memeClickerLastGiftId", String(ev.gift_id));
-          if (ev.gift_crystals > 0) state.crystals += ev.gift_crystals;
-          if (ev.gift_money > 0) state.money += ev.gift_money;
+          if (ev.gift_crystals) state.crystals = Math.max(0, state.crystals + ev.gift_crystals);
+          if (ev.gift_money) state.money = Math.max(0, state.money + ev.gift_money);
+          if (ev.gift_rebirths) {
+            state.rebirths = Math.max(0, state.rebirths + ev.gift_rebirths);
+            renderedShopStage = -1;
+            renderedBgIndex = -1;
+          }
+          renderShop();
           saveGame();
           updateUI();
+          syncScoreToServer();
         }
 
-        // Личные подарки конкретному игроку
+        // Личные подарки / списания конкретному игроку
         if (Array.isArray(ev.personal_gifts) && ev.personal_gifts.length > 0) {
           let lastPersonal = Number(localStorage.getItem("memeClickerLastPersonalGiftId") || "0");
           let changed = false;
           ev.personal_gifts.forEach(g => {
             if (g.id > lastPersonal) {
               lastPersonal = g.id;
-              if (g.crystals > 0) state.crystals += g.crystals;
-              if (g.money > 0) state.money += g.money;
+              if (g.crystals) state.crystals = Math.max(0, state.crystals + g.crystals);
+              if (g.money) state.money = Math.max(0, state.money + g.money);
+              if (g.rebirths) {
+                state.rebirths = Math.max(0, state.rebirths + g.rebirths);
+                renderedShopStage = -1;
+                renderedBgIndex = -1;
+              }
               changed = true;
             }
           });
           if (changed) {
             localStorage.setItem("memeClickerLastPersonalGiftId", String(lastPersonal));
+            renderShop();
             saveGame();
             updateUI();
+            syncScoreToServer();
           }
         }
       } catch (e) {}
