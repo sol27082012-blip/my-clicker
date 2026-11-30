@@ -859,17 +859,28 @@
           <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('custom_mult')">🔥 Включить x всем</button>
         </div>
 
-        <div class="admin-section-title">💎 Выдать донат (кристаллы)</div>
+        <div class="admin-section-title">🎯 Кому выдать (игрок)</div>
         <div style="display:flex; gap:6px; align-items:center;">
-          <input class="form-input" id="abuseCrystalsInput" style="flex:1;" type="number" min="1" value="100" placeholder="Кол-во 💎">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals')">🌍 Всем</button>
+          <select class="form-input" id="abuseTargetSelect" style="flex:1; background:#1e1b2e;" onchange="onTargetSelectChange()">
+            <option value="">— Выбери из списка —</option>
+          </select>
+          <button class="abuse-btn" onclick="loadAdminPlayers()" title="Обновить список">🔄</button>
+        </div>
+        <input class="form-input" id="abuseTargetInput" type="text" maxlength="32" placeholder="Или впиши ник игрока (например, Ivan)">
+
+        <div class="admin-section-title">💎 Выдать донат (кристаллы)</div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <input class="form-input" id="abuseCrystalsInput" style="flex:1; min-width:90px;" type="number" min="1" value="100" placeholder="Кол-во 💎">
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals', false)">🌍 Всем</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals', true)">🎯 Игроку</button>
           <button class="abuse-btn" onclick="adminAction('custom_crystals')">👤 Себе</button>
         </div>
 
         <div class="admin-section-title">💰 Выдать деньги (₽)</div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <input class="form-input" id="abuseMoneyInput" style="flex:1;" type="number" min="1" value="1000000" placeholder="Сумма ₽">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money')">🌍 Всем</button>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <input class="form-input" id="abuseMoneyInput" style="flex:1; min-width:90px;" type="number" min="1" value="1000000" placeholder="Сумма ₽">
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', false)">🌍 Всем</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', true)">🎯 Игроку</button>
           <button class="abuse-btn" onclick="adminAction('custom_money')">👤 Себе</button>
         </div>
 
@@ -1593,7 +1604,35 @@
       if (stEl) stEl.textContent = "✅ Выдано себе!";
     }
 
-    async function sendGlobalAbuse(action) {
+    function onTargetSelectChange() {
+      const sel = document.getElementById("abuseTargetSelect");
+      const inp = document.getElementById("abuseTargetInput");
+      if (sel && inp && sel.value) {
+        inp.value = sel.value;
+      }
+    }
+
+    async function loadAdminPlayers() {
+      const sel = document.getElementById("abuseTargetSelect");
+      if (!sel) return;
+      try {
+        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const players = Array.isArray(data.players) ? data.players : [];
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">— Выбери из списка (${players.length}) —</option>`;
+        players.forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p.username;
+          opt.textContent = `${p.username} (${p.rebirths || 0} перерожд.)`;
+          sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
+      } catch (e) {}
+    }
+
+    async function sendGlobalAbuse(action, toTarget = false) {
       if (!isAdmin()) return;
       const stEl = document.getElementById("adminStatus");
       const textInput = document.getElementById("abuseAnnounceInput");
@@ -1608,6 +1647,15 @@
         action: action,
         text: text
       };
+
+      if (toTarget) {
+        const targetRaw = (document.getElementById("abuseTargetInput")?.value || "").trim().replace(/^@/, "");
+        if (!targetRaw) {
+          if (stEl) stEl.textContent = "Выбери или впиши ник игрока!";
+          return;
+        }
+        payload.target = targetRaw;
+      }
 
       if (action === "custom_mult") {
         payload.mult = Math.max(1, Number(document.getElementById("abuseMultInput")?.value || 10));
@@ -1626,7 +1674,11 @@
         });
         const data = await res.json();
         if (res.ok && data.ok) {
-          if (stEl) stEl.textContent = "🔥 Админ-абьюз активирован для всех!";
+          if (stEl) {
+            stEl.textContent = payload.target
+              ? `🎯 Выдано игроку ${payload.target}!`
+              : "🔥 Админ-абьюз активирован для всех!";
+          }
           if (action === "announce" && textInput) textInput.value = "";
           if (action === "music") startAbuseMusic();
           if (action === "stop_events") stopAbuseMusic();
@@ -1641,7 +1693,11 @@
 
     async function pollGlobalEvents() {
       try {
-        const res = await fetch("/api/event", { cache: "no-store" });
+        const q = new URLSearchParams();
+        const myKey = getPlayerKey();
+        if (myKey) q.set("user_id", myKey);
+        if (currentUser) q.set("username", currentUser);
+        const res = await fetch("/api/event?" + q.toString(), { cache: "no-store" });
         if (!res.ok) return;
         const ev = await res.json();
 
@@ -1686,6 +1742,25 @@
           saveGame();
           updateUI();
         }
+
+        // Личные подарки конкретному игроку
+        if (Array.isArray(ev.personal_gifts) && ev.personal_gifts.length > 0) {
+          let lastPersonal = Number(localStorage.getItem("memeClickerLastPersonalGiftId") || "0");
+          let changed = false;
+          ev.personal_gifts.forEach(g => {
+            if (g.id > lastPersonal) {
+              lastPersonal = g.id;
+              if (g.crystals > 0) state.crystals += g.crystals;
+              if (g.money > 0) state.money += g.money;
+              changed = true;
+            }
+          });
+          if (changed) {
+            localStorage.setItem("memeClickerLastPersonalGiftId", String(lastPersonal));
+            saveGame();
+            updateUI();
+          }
+        }
       } catch (e) {}
     }
 
@@ -1693,6 +1768,7 @@
       if (!isAdmin()) return;
       const stEl = document.getElementById("adminStatus");
       if (stEl) stEl.textContent = "";
+      loadAdminPlayers();
       openModal("adminModal");
     });
 

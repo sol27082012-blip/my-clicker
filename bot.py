@@ -66,6 +66,8 @@ admin_event = {
     "gift_crystals": 0,
     "gift_money": 0,
 }
+personal_gifts = {}
+personal_gift_seq = 0
 
 
 @dp.message(CommandStart())
@@ -167,6 +169,10 @@ async def handle_get_event(request: web.Request):
     disco = now < admin_event["disco_until"]
     music_active = now < admin_event["music_until"]
     ann = admin_event["announcement"] if now < admin_event["announce_until"] else ""
+
+    username = request.query.get("username", "").strip().lstrip("@").lower()
+    my_gifts = personal_gifts.get(username, []) if username else []
+
     return web.json_response(
         {
             "global_mult": mult,
@@ -177,6 +183,7 @@ async def handle_get_event(request: web.Request):
             "gift_id": admin_event["gift_id"],
             "gift_crystals": admin_event["gift_crystals"],
             "gift_money": admin_event["gift_money"],
+            "personal_gifts": my_gifts,
         },
         headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
     )
@@ -200,19 +207,42 @@ async def handle_admin_abuse(request: web.Request):
             admin_event["announcement"] = f"🔥 АДМИН-АБЬЮЗ: x{mult_str} ДОХОД ДЛЯ ВСЕХ НА {duration} СЕК!"
             admin_event["announce_until"] = now + duration
         elif action == "gift_crystals":
+            global personal_gift_seq
             amt = max(1, int(data.get("amount", 100)))
-            admin_event["gift_id"] += 1
-            admin_event["gift_crystals"] = amt
-            admin_event["gift_money"] = 0
-            admin_event["announcement"] = f"💎 АДМИН РАЗДАЛ ВСЕМ +{amt:,} КРИСТАЛЛОВ!".replace(",", " ")
-            admin_event["announce_until"] = now + 15
+            target = str(data.get("target", "")).strip().lstrip("@")
+            if target:
+                personal_gift_seq += 1
+                key = target.lower()
+                personal_gifts.setdefault(key, []).append(
+                    {"id": personal_gift_seq, "crystals": amt, "money": 0}
+                )
+                personal_gifts[key] = personal_gifts[key][-20:]
+                admin_event["announcement"] = f"💎 АДМИН ВЫДАЛ {target} +{amt:,} КРИСТАЛЛОВ!".replace(",", " ")
+                admin_event["announce_until"] = now + 12
+            else:
+                admin_event["gift_id"] += 1
+                admin_event["gift_crystals"] = amt
+                admin_event["gift_money"] = 0
+                admin_event["announcement"] = f"💎 АДМИН РАЗДАЛ ВСЕМ +{amt:,} КРИСТАЛЛОВ!".replace(",", " ")
+                admin_event["announce_until"] = now + 15
         elif action == "gift_money":
             amt = max(1, int(data.get("amount", 1000000)))
-            admin_event["gift_id"] += 1
-            admin_event["gift_crystals"] = 0
-            admin_event["gift_money"] = amt
-            admin_event["announcement"] = f"💰 АДМИН РАЗДАЛ ВСЕМ +{amt:,} ₽!".replace(",", " ")
-            admin_event["announce_until"] = now + 15
+            target = str(data.get("target", "")).strip().lstrip("@")
+            if target:
+                personal_gift_seq += 1
+                key = target.lower()
+                personal_gifts.setdefault(key, []).append(
+                    {"id": personal_gift_seq, "crystals": 0, "money": amt}
+                )
+                personal_gifts[key] = personal_gifts[key][-20:]
+                admin_event["announcement"] = f"💰 АДМИН ВЫДАЛ {target} +{amt:,} ₽!".replace(",", " ")
+                admin_event["announce_until"] = now + 12
+            else:
+                admin_event["gift_id"] += 1
+                admin_event["gift_crystals"] = 0
+                admin_event["gift_money"] = amt
+                admin_event["announcement"] = f"💰 АДМИН РАЗДАЛ ВСЕМ +{amt:,} ₽!".replace(",", " ")
+                admin_event["announce_until"] = now + 15
         elif action == "music":
             admin_event["music_id"] += 1
             admin_event["music_until"] = now + 60
