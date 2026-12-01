@@ -879,7 +879,7 @@
           <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('custom_mult')">🔥 Включить x всем</button>
         </div>
 
-        <div class="admin-section-title">🎯 Кому выдать (игрок)</div>
+        <div class="admin-section-title">🎯 Кому выдать / забрать (игрок)</div>
         <div style="display:flex; gap:6px; align-items:center;">
           <select class="form-input" id="abuseTargetSelect" style="flex:1; background:#1e1b2e;" onchange="onTargetSelectChange()">
             <option value="">— Выбери из списка —</option>
@@ -888,33 +888,37 @@
         </div>
         <input class="form-input" id="abuseTargetInput" type="text" maxlength="32" placeholder="Или впиши ник игрока (например, Ivan)">
 
-        <div class="admin-section-title">💎 Выдать донат (кристаллы)</div>
+        <div class="admin-section-title">💎 Донат (кристаллы)</div>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <input class="form-input" id="abuseCrystalsInput" style="flex:1; min-width:90px;" type="number" min="1" value="100" placeholder="Кол-во 💎">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals', false)">🌍 Всем</button>
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals', true)">🎯 Игроку</button>
-          <button class="abuse-btn" onclick="adminAction('custom_crystals')">👤 Себе</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals', false)">🌍 +Всем</button>
+          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_crystals', true)">🎯 +Игроку</button>
+          <button class="abuse-btn" onclick="adminAction('custom_crystals')">👤 +Себе</button>
         </div>
 
         <div class="admin-section-title">💰 Деньги (₽) — выдать или забрать</div>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <input class="form-input" id="abuseMoneyInput" style="flex:1; min-width:90px;" type="number" min="1" value="1000000" placeholder="Сумма ₽">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', false)">🌍 +Всем</button>
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_money', true)">🎯 +Игроку</button>
-          <button class="abuse-btn danger" onclick="sendGlobalAbuse('take_money', true)">➖ -Игроку</button>
-          <button class="abuse-btn" onclick="adminAction('custom_money')">👤 +Себе</button>
+          <input class="form-input" id="abuseMoneyInput" style="width:100%;" type="number" min="1" value="1000000" placeholder="Сумма ₽">
+          <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('gift_money', false)">🌍 +Всем</button>
+          <button class="abuse-btn danger" style="flex:1;" onclick="sendGlobalAbuse('take_money', false)">🌍 -Всем</button>
+          <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('gift_money', true)">🎯 +Игроку</button>
+          <button class="abuse-btn danger" style="flex:1;" onclick="sendGlobalAbuse('take_money', true)">🎯 -Игроку</button>
+          <button class="abuse-btn" style="flex:1;" onclick="adminAction('custom_money')">👤 +Себе</button>
+          <button class="abuse-btn danger" style="flex:1;" onclick="adminAction('take_self_money')">👤 -Себе</button>
         </div>
 
         <div class="admin-section-title">🔄 Перерождения — выдать или забрать</div>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <input class="form-input" id="abuseRebirthInput" style="flex:1; min-width:90px;" type="number" min="1" value="5" placeholder="Кол-во">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_rebirths', false)">🌍 +Всем</button>
-          <button class="abuse-btn" onclick="sendGlobalAbuse('gift_rebirths', true)">🎯 +Игроку</button>
-          <button class="abuse-btn danger" onclick="sendGlobalAbuse('take_rebirths', true)">➖ -Игроку</button>
-          <button class="abuse-btn" onclick="adminAction('custom_rebirths')">👤 +Себе</button>
+          <input class="form-input" id="abuseRebirthInput" style="width:100%;" type="number" min="1" value="5" placeholder="Кол-во перерождений">
+          <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('gift_rebirths', false)">🌍 +Всем</button>
+          <button class="abuse-btn danger" style="flex:1;" onclick="sendGlobalAbuse('take_rebirths', false)">🌍 -Всем</button>
+          <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('gift_rebirths', true)">🎯 +Игроку</button>
+          <button class="abuse-btn danger" style="flex:1;" onclick="sendGlobalAbuse('take_rebirths', true)">🎯 -Игроку</button>
+          <button class="abuse-btn" style="flex:1;" onclick="adminAction('custom_rebirths')">👤 +Себе</button>
+          <button class="abuse-btn danger" style="flex:1;" onclick="adminAction('take_self_rebirths')">👤 -Себе</button>
         </div>
 
-        <div class="admin-section-title">🎵 Музыка, Картинка и Хаос (для ВСЕХ)</div>
+        <div class="admin-section-title">🎵 Музыка (для ВСЕХ)</div>
         <div style="display:flex; gap:6px; align-items:center;">
           <select class="form-input" id="abuseMusicSelect" style="flex:1; background:#1e1b2e;">
             <option value="1">🎵 1. Turist — Снимай меня на камеру</option>
@@ -922,14 +926,25 @@
           </select>
           <button class="abuse-btn" onclick="sendGlobalAbuse('music')">▶️ Врубить</button>
         </div>
+
+        <div class="admin-section-title">🖼️ Картинка на весь экран (для ВСЕХ)</div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select class="form-input" id="abuseImageSelect" style="flex:1; min-width:160px; background:#1e1b2e;">
+            <option value="1">🖼️ 1. Боец с бантиком</option>
+            <option value="2">🪖 2. Боец с автоматом (Новая)</option>
+          </select>
+          <input class="form-input" id="abuseImageSecInput" style="width:80px;" type="number" min="1" max="300" value="10" placeholder="сек">
+          <button class="abuse-btn" style="flex:1;" onclick="sendGlobalAbuse('popup_image')">🖼️ Показать</button>
+        </div>
+
+        <div class="admin-section-title">🌪️ Хаос / Тряска и Управление (для ВСЕХ)</div>
         <div style="display:flex; gap:6px; align-items:center;">
           <input class="form-input" id="abuseDiscoSecInput" style="width:85px;" type="number" min="3" max="300" value="15" placeholder="сек">
           <button class="abuse-btn danger" style="flex:1;" onclick="sendGlobalAbuse('disco')">🌪️ Хаос / Тряска (сек)</button>
         </div>
         <div class="admin-grid">
-          <button class="abuse-btn" onclick="sendGlobalAbuse('popup_image')">🖼️ Картинка на весь экран (10с)</button>
           <button class="abuse-btn danger" onclick="sendGlobalAbuse('stop_events')">🛑 Стоп всё</button>
-          <button class="abuse-btn danger" style="grid-column: span 2;" onclick="sendGlobalAbuse('clear_lb')">🗑️ Очистить таблицу лидеров</button>
+          <button class="abuse-btn danger" onclick="sendGlobalAbuse('clear_lb')">🗑️ Очистить лидеров</button>
         </div>
 
         <div style="display:flex; gap:6px; margin-top:2px;">
@@ -1016,15 +1031,15 @@
       },
       {
         reqRebirths: 100,
-        name: "Этап 6: Финал (На связи)",
-        bg: "input_file_5.png",
-        sound: "Хлопки, вроде...mp3",
+        name: "Этап 6: Финал (Снимай меня!)",
+        bg: "stage6_bg.jpg",
+        sound: "снимай меня на камеру блять.mp3",
         multiplier: 2500,
         upgrades: [
-          { id: "u5_1", name: "Жест «Позвони»", type: "click", power: 150, baseCost: 200 },
-          { id: "u5_2", name: "Бурные аплодисменты", type: "auto", power: 500, baseCost: 800 },
-          { id: "u5_3", name: "Максимальный чилл", type: "click", power: 1500, baseCost: 3500 },
-          { id: "u5_4", name: "Статус Легенды", type: "auto", power: 5000, baseCost: 12000 }
+          { id: "u5_1", name: "Оператор наготове", type: "click", power: 150, baseCost: 200 },
+          { id: "u5_2", name: "Крик «Снимай меня!»", type: "auto", power: 500, baseCost: 800 },
+          { id: "u5_3", name: "Полный обвес", type: "click", power: 1500, baseCost: 3500 },
+          { id: "u5_4", name: "Звезда телеэкрана", type: "auto", power: 5000, baseCost: 12000 }
         ]
       }
     ];
@@ -1570,14 +1585,13 @@
       }
     }
 
-    const ADMIN_USERNAME = "kapystuk123";
+    const ADMIN_TG_ID = 5469467101;
 
     function isAdmin() {
-      const tgUname = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username
-        ? tg.initDataUnsafe.user.username.toLowerCase()
-        : "";
-      const localUname = currentUser ? String(currentUser).replace(/^@/, "").toLowerCase() : "";
-      return tgUname === ADMIN_USERNAME || localUname === ADMIN_USERNAME;
+      if (!tg || !tg.initData || !tg.initDataUnsafe || !tg.initDataUnsafe.user) {
+        return false;
+      }
+      return Number(tg.initDataUnsafe.user.id) === ADMIN_TG_ID;
     }
 
     const ABUSE_MUSIC_URL = "/api/abuse-music";
@@ -1641,6 +1655,9 @@
       } else if (action === "custom_money") {
         const val = Math.max(1, Number(document.getElementById("abuseMoneyInput")?.value || 1000000));
         state.money += val;
+      } else if (action === "take_self_money") {
+        const val = Math.max(1, Number(document.getElementById("abuseMoneyInput")?.value || 1000000));
+        state.money = Math.max(0, state.money - val);
       } else if (action === "rebirths") {
         state.rebirths += 25;
         renderedShopStage = -1;
@@ -1648,6 +1665,12 @@
         const val = Math.max(1, Number(document.getElementById("abuseRebirthInput")?.value || 5));
         state.rebirths += val;
         renderedShopStage = -1;
+      } else if (action === "take_self_rebirths") {
+        const val = Math.max(1, Number(document.getElementById("abuseRebirthInput")?.value || 5));
+        state.rebirths = Math.max(0, state.rebirths - val);
+        state.selectedBgIndex = null;
+        renderedShopStage = -1;
+        renderedBgIndex = -1;
       } else if (action === "allvip") {
         state.donate.vip2x = true;
         state.donate.megaClick = true;
@@ -1659,14 +1682,17 @@
       saveGame();
       renderDonateModal();
       syncScoreToServer();
-      if (stEl) stEl.textContent = "✅ Выдано себе!";
+      if (stEl) stEl.textContent = "✅ Применено к себе!";
     }
+
+    let adminPlayersCache = [];
 
     function onTargetSelectChange() {
       const sel = document.getElementById("abuseTargetSelect");
       const inp = document.getElementById("abuseTargetInput");
       if (sel && inp && sel.value) {
-        inp.value = sel.value;
+        const found = adminPlayersCache.find(p => p.user_id === sel.value);
+        inp.value = found ? found.username : sel.value;
       }
     }
 
@@ -1678,12 +1704,13 @@
         if (!res.ok) return;
         const data = await res.json();
         const players = Array.isArray(data.players) ? data.players : [];
+        adminPlayersCache = players;
         const prev = sel.value;
         sel.innerHTML = `<option value="">— Выбери из списка (${players.length}) —</option>`;
         players.forEach(p => {
           const opt = document.createElement("option");
-          opt.value = p.username;
-          opt.textContent = `${p.username} (${p.rebirths || 0} перерожд.)`;
+          opt.value = p.user_id;
+          opt.textContent = `${p.username} (${p.rebirths || 0} перерожд. | ${formatNum(p.money || 0)} ₽)`;
           sel.appendChild(opt);
         });
         if (prev) sel.value = prev;
@@ -1701,18 +1728,25 @@
       }
 
       const payload = {
-        admin_username: ADMIN_USERNAME,
+        init_data: tg ? tg.initData : "",
         action: action,
         text: text
       };
 
       if (toTarget) {
+        const selVal = document.getElementById("abuseTargetSelect")?.value || "";
         const targetRaw = (document.getElementById("abuseTargetInput")?.value || "").trim().replace(/^@/, "");
-        if (!targetRaw) {
+        if (!targetRaw && !selVal) {
           if (stEl) stEl.textContent = "Выбери или впиши ник игрока!";
           return;
         }
         payload.target = targetRaw;
+        if (selVal) {
+          const found = adminPlayersCache.find(p => p.user_id === selVal);
+          if (found && found.username.toLowerCase() === targetRaw.toLowerCase()) {
+            payload.target_user_id = selVal;
+          }
+        }
       }
 
       if (action === "custom_mult") {
@@ -1720,6 +1754,9 @@
         payload.duration = Math.max(5, Number(document.getElementById("abuseMultSecInput")?.value || 60));
       } else if (action === "music") {
         payload.track = Number(document.getElementById("abuseMusicSelect")?.value || 1);
+      } else if (action === "popup_image") {
+        payload.slot = Number(document.getElementById("abuseImageSelect")?.value || 1);
+        payload.duration = Math.max(1, Number(document.getElementById("abuseImageSecInput")?.value || 10));
       } else if (action === "disco") {
         payload.duration = Math.max(3, Number(document.getElementById("abuseDiscoSecInput")?.value || 15));
       } else if (action === "gift_crystals") {
@@ -1740,13 +1777,14 @@
         if (res.ok && data.ok) {
           if (stEl) {
             stEl.textContent = payload.target
-              ? `🎯 Выдано игроку ${payload.target}!`
+              ? `🎯 Выполнено для игрока ${payload.target}!`
               : "🔥 Админ-абьюз активирован для всех!";
           }
           if (action === "announce" && textInput) textInput.value = "";
           if (action === "music") startAbuseMusic(payload.track);
           if (action === "stop_events") stopAbuseMusic();
-          pollGlobalEvents();
+          await pollGlobalEvents();
+          loadAdminPlayers();
         } else {
           if (stEl) stEl.textContent = "Ошибка: " + (data.error || "нет доступа");
         }
@@ -1755,12 +1793,17 @@
       }
     }
 
+    let lastShownImageId = 0;
+
     async function pollGlobalEvents() {
       try {
         const q = new URLSearchParams();
         const myKey = getPlayerKey();
         if (myKey) q.set("user_id", myKey);
         if (currentUser) q.set("username", currentUser);
+        if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username) {
+          q.set("tg_username", tg.initDataUnsafe.user.username);
+        }
         const res = await fetch("/api/event?" + q.toString(), { cache: "no-store" });
         if (!res.ok) return;
         const ev = await res.json();
@@ -1786,10 +1829,20 @@
           stopAbuseMusic();
         }
 
-        // Картинка на весь экран (10с)
+        // Картинка на весь экран (выбранный слот и время)
         const imgOverlay = document.getElementById("abuseImageOverlay");
+        const imgEl = document.getElementById("abuseImageEl");
         if (imgOverlay) {
-          imgOverlay.style.display = ev.image_active ? "flex" : "none";
+          if (ev.image_active) {
+            const imgKey = `${ev.image_id || 1}_${ev.image_slot || 1}`;
+            if (imgEl && lastShownImageId !== imgKey) {
+              lastShownImageId = imgKey;
+              imgEl.src = `/api/abuse-image?slot=${ev.image_slot || 1}&v=${ev.image_id || 1}`;
+            }
+            imgOverlay.style.display = "flex";
+          } else {
+            imgOverlay.style.display = "none";
+          }
         }
 
         // Баннер объявления
@@ -1803,21 +1856,31 @@
           }
         }
 
-        // Раздача подарков от админа (1 раз на каждый gift_id)
-        const lastGift = Number(localStorage.getItem("memeClickerLastGiftId") || "0");
-        if (ev.gift_id && ev.gift_id > lastGift) {
-          localStorage.setItem("memeClickerLastGiftId", String(ev.gift_id));
-          if (ev.gift_crystals) state.crystals = Math.max(0, state.crystals + ev.gift_crystals);
-          if (ev.gift_money) state.money = Math.max(0, state.money + ev.gift_money);
-          if (ev.gift_rebirths) {
-            state.rebirths = Math.max(0, state.rebirths + ev.gift_rebirths);
-            renderedShopStage = -1;
-            renderedBgIndex = -1;
+        // Глобальные подарки / списания (все пропущенные с последнего опроса)
+        if (Array.isArray(ev.global_gifts) && ev.global_gifts.length > 0) {
+          let lastGift = Number(localStorage.getItem("memeClickerLastGiftId") || "0");
+          let changed = false;
+          ev.global_gifts.forEach(g => {
+            if (g.id > lastGift) {
+              lastGift = g.id;
+              if (g.crystals) state.crystals = Math.max(0, state.crystals + g.crystals);
+              if (g.money) state.money = Math.max(0, state.money + g.money);
+              if (g.rebirths) {
+                state.rebirths = Math.max(0, state.rebirths + g.rebirths);
+                if (g.rebirths < 0) state.selectedBgIndex = null;
+                renderedShopStage = -1;
+                renderedBgIndex = -1;
+              }
+              changed = true;
+            }
+          });
+          if (changed) {
+            localStorage.setItem("memeClickerLastGiftId", String(lastGift));
+            renderShop();
+            saveGame();
+            updateUI();
+            syncScoreToServer();
           }
-          renderShop();
-          saveGame();
-          updateUI();
-          syncScoreToServer();
         }
 
         // Личные подарки / списания конкретному игроку
@@ -1831,6 +1894,7 @@
               if (g.money) state.money = Math.max(0, state.money + g.money);
               if (g.rebirths) {
                 state.rebirths = Math.max(0, state.rebirths + g.rebirths);
+                if (g.rebirths < 0) state.selectedBgIndex = null;
                 renderedShopStage = -1;
                 renderedBgIndex = -1;
               }
